@@ -22,6 +22,21 @@ product copy until billing and scheduled grants exist.
 | Enterprise | Organization | Custom from **$24,000/yr** + onboarding | Custom | Custom | Custom | Custom | Custom | Custom |
 
 Annual = ten monthly payments (two months free). Extra credits: **$10 per 100**, 12-month expiry.
+
+### The $49 prior in the financial model
+
+The price book charges **$29** for Starter; the financial model plans on **$49**. That gap is deliberate, not drift:
+
+| Starter price | Paid customers | MRR | Role |
+| ---: | ---: | ---: | --- |
+| $29 | 40 | $1,160 | List price — what the product charges today |
+| $49 | 40 | $1,960 | Middle arm of the $29/$49/$79 landing test; the model's input |
+| $79 | 40 | $3,160 | Top arm |
+
+The model uses the middle arm because naming a price the test will decide is the point of running it. Until the test
+closes, read $1,960 as "the $49 arm", not as a forecast, and re-run the model on whichever price wins. The same three
+numbers live in `src/lib/billing/plans.ts` (`STARTER_TEST_ARMS_CENTS`), so the app, this table and the model cannot
+disagree about what is being tested.
 Agency and Enterprise are **waitlist/contract only** until the required features are verified.
 
 ## 2. What each plan includes

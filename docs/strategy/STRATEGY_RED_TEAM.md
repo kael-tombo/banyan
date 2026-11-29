@@ -101,6 +101,10 @@ Growth gives 180 scheduled posts per profile plus 50 AI credits; Ocoya is $29 fo
 publishing; Predis is $19/month annual for 1,300 credits; Metricool is $20 for 5 brands with unlimited
 publishing. Every one of them also sells annual billing at 16–25% off, and Banyan sells none.
 
+**ARPA.** The model's $49 is the middle arm of the $29/$49/$79 test, while the price book lists **$29** for Starter.
+At the measured cohort that is $1,960 MRR at $49 versus $1,160 at $29 — so the headline result is already the most
+favourable arm of a test that has not run. Say which arm a number comes from whenever it is quoted.
+
 **Consequence.** Two things must change before acquisition spend: (1) add annual billing at roughly two months
 free, which alone cuts blended ARPU by ~5% if a third of customers take it; (2) replace "150 credits" as the
 unit of value with something a competitor does not publish, or match SocialBee on AI volume. Break-even stays
