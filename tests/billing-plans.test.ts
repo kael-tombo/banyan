@@ -5,7 +5,10 @@ import {
   MONTHS_PER_YEAR,
   PLANS,
   annualCents,
+  describeSelection,
   formatUsd,
+  isBillingInterval,
+  isPlanId,
   monthlyEquivalentCents,
   planById,
   priceCents,
@@ -75,6 +78,30 @@ describe("price book", () => {
       expect(Number.isInteger(plan.monthlyCents)).toBe(true);
       expect(plan.monthlyCents).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("plan and interval guards", () => {
+  it("accepts only plans in the book", () => {
+    expect(isPlanId("starter")).toBe(true);
+    expect(isPlanId("enterprise")).toBe(false);
+    expect(isPlanId("")).toBe(false);
+    expect(isPlanId(null)).toBe(false);
+    expect(isPlanId("STARTER")).toBe(false);
+  });
+
+  it("accepts only the two billing intervals", () => {
+    expect(isBillingInterval("monthly")).toBe(true);
+    expect(isBillingInterval("annual")).toBe(true);
+    expect(isBillingInterval("weekly")).toBe(false);
+    expect(isBillingInterval(undefined)).toBe(false);
+  });
+});
+
+describe("describeSelection", () => {
+  it("names the plan and the period it is billed on", () => {
+    expect(describeSelection(planById("agency")!, "annual")).toBe("Agency · $1990/year, two months free");
+    expect(describeSelection(planById("starter")!, "monthly")).toBe("Starter · $29/month");
   });
 });
 

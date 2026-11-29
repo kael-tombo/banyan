@@ -68,6 +68,13 @@ export function publicationJobOptions(publicationId: string, runAt: Date, now: D
   };
 }
 
+export const maintenanceJobOptions: JobsOptions = {
+  attempts: 3,
+  backoff: { type: "exponential", delay: 2_000 },
+  removeOnComplete: { age: 7 * 24 * 3600, count: 100 },
+  removeOnFail: { age: 30 * 24 * 3600 },
+};
+
 let queuePromise: Promise<Queue> | null = null;
 
 /** Lazily connect, so importing this module never opens a Redis connection. */

@@ -138,6 +138,12 @@ model Workspace {
   // Supervised autonomy (Level 2): the founder's policy as JSON, see src/lib/autonomy/policy.ts.
   // Only a human changes it; "{}" means approve each draft.
   autonomyPolicy String @default("{}")
+  // Billing selection. Informational until a payment provider exists: this records
+  // what the founder chose, never a charge. Values are validated against
+  // src/lib/billing/plans.ts before they are written. Null = never chosen.
+  billingPlan       String?
+  billingInterval   String?
+  billingSelectedAt DateTime?
   createdAt DateTime @default(now())
 
   memberships     Membership[]

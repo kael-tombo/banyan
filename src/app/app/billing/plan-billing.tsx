@@ -1,42 +1,99 @@
 "use client";
 
 import { useState } from "react";
-import { Badge } from "@/components/ui";
+import { Badge, Button } from "@/components/ui";
 import {
   ANNUAL_MONTHS_FREE,
   MONTHS_PER_YEAR,
   PLANS,
+  describeSelection,
   formatUsd,
   monthlyEquivalentCents,
+  planById,
   priceCents,
   savingCents,
   type BillingInterval,
+  type PlanId,
 } from "@/lib/billing/plans";
 
+type Selection = { plan: PlanId; interval: BillingInterval; selectedAt: string | null };
+
 /**
- * The annual option, shown honestly.
+ * The annual option, shown honestly, with the choice recorded on the workspace.
  *
- * Prices are the price book the checkout will charge from. Plan limits
- * (credits, channels, seats) are deliberately not listed here: the credit
- * ledger still grants once per organization and has no monthly renewal, so
- * showing them as entitlements would be a promise the product cannot keep yet.
+ * Recording a choice is not a purchase: no payment provider is connected, so
+ * saving here charges nothing and promises no entitlement. Plan limits are
+ * deliberately not listed — the credit ledger still grants once per
+ * organization, so showing allowances as included would be untrue.
  */
-export function PlanBilling() {
-  const [interval, setInterval] = useState<BillingInterval>("monthly");
-  const annual = interval === "annual";
+export function PlanBilling({
+  initialPlan,
+  initialInterval,
+  selectedAt,
+}: {
+  initialPlan: PlanId | null;
+  initialInterval: BillingInterval;
+  selectedAt: string | null;
+}) {
+  const [saved, setSaved] = useState<Selection | null>(
+    initialPlan ? { plan: initialPlan, interval: initialInterval, selectedAt } : null,
+  );
+  const [draftPlan, setDraftPlan] = useState<PlanId | null>(initialPlan);
+  const [draftInterval, setDraftInterval] = useState<BillingInterval>(initialPlan ? initialInterval : "monthly");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const dirty = draftPlan !== (saved?.plan ?? null) || draftInterval !== (saved?.interval ?? "monthly");
+  const annual = draftInterval === "annual";
+  const savedPlan = saved ? planById(saved.plan) : undefined;
+  const chosen = savedPlan && saved ? describeSelection(savedPlan, saved.interval) : null;
+
+  async function save() {
+    if (!draftPlan) return;
+    setPending(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/billing", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ plan: draftPlan, interval: draftInterval }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { selection?: Selection; error?: string };
+      if (!res.ok || !body.selection) {
+        setError(body.error ?? "The choice could not be saved. Try again.");
+        return;
+      }
+      setSaved(body.selection);
+    } catch {
+      setError("The choice could not be saved. Check your connection and try again.");
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
     <div>
+      <p className="mb-4 text-sm">
+        {chosen ? (
+          <span className="text-charcoal">
+            Current: <span className="font-medium">{chosen}</span>
+            {saved?.selectedAt && <span className="text-charcoal-soft"> · chosen {saved.selectedAt.slice(0, 10)}</span>}
+          </span>
+        ) : (
+          <span className="text-charcoal-soft">No plan chosen yet.</span>
+        )}
+      </p>
+
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="inline-flex rounded-lg border border-bark/15 bg-white p-0.5" role="group" aria-label="Billing interval">
           {(["monthly", "annual"] as const).map((option) => (
             <button
               key={option}
               type="button"
-              aria-pressed={interval === option}
-              onClick={() => setInterval(option)}
+              aria-pressed={draftInterval === option}
+              onClick={() => setDraftInterval(option)}
               className={`h-8 rounded-md px-3 text-[13px] font-medium transition-colors ${
-                interval === option ? "bg-forest-deep text-ivory" : "text-charcoal-soft hover:text-charcoal"
+                draftInterval === option ? "bg-forest-deep text-ivory" : "text-charcoal-soft hover:text-charcoal"
               }`}
             >
               {option === "monthly" ? "Monthly" : `Annual · ${ANNUAL_MONTHS_FREE} months free`}
@@ -49,28 +106,48 @@ export function PlanBilling() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        {PLANS.map((plan) => (
-          <div key={plan.id} className="rounded-xl border border-bark/12 bg-white p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-medium text-charcoal">{plan.name}</h3>
-              {plan.contractOnly && <Badge variant="clay">contract</Badge>}
-            </div>
-            <p className="mt-0.5 text-xs text-charcoal-soft">{plan.audience}</p>
-            <p className="mt-3 font-serif text-2xl tabular-nums text-charcoal">
-              {formatUsd(priceCents(plan, interval))}
-              <span className="ml-1 text-sm text-charcoal-soft">/{annual ? "yr" : "mo"}</span>
-            </p>
-            <p className="mt-1 text-xs text-charcoal-soft">
-              {annual
-                ? `${formatUsd(savingCents(plan))} saved a year — about ${formatUsd(monthlyEquivalentCents(plan))}/mo`
-                : `or ${formatUsd(priceCents(plan, "annual"))}/yr`}
-            </p>
-          </div>
-        ))}
+        {PLANS.map((plan) => {
+          const selected = draftPlan === plan.id;
+          return (
+            <button
+              key={plan.id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => setDraftPlan(plan.id)}
+              className={`rounded-xl border p-4 text-left transition-colors ${
+                selected ? "border-forest/60 bg-forest/[0.04]" : "border-bark/12 bg-white hover:border-bark/25"
+              }`}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className="font-medium text-charcoal">{plan.name}</span>
+                {plan.contractOnly && <Badge variant="clay">contract</Badge>}
+              </span>
+              <span className="mt-0.5 block text-xs text-charcoal-soft">{plan.audience}</span>
+              <span className="mt-3 block font-serif text-2xl tabular-nums text-charcoal">
+                {formatUsd(priceCents(plan, draftInterval))}
+                <span className="ml-1 text-sm text-charcoal-soft">/{annual ? "yr" : "mo"}</span>
+              </span>
+              <span className="mt-1 block text-xs text-charcoal-soft">
+                {annual
+                  ? `${formatUsd(savingCents(plan))} saved a year — about ${formatUsd(monthlyEquivalentCents(plan))}/mo`
+                  : `or ${formatUsd(priceCents(plan, "annual"))}/yr`}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Button type="button" onClick={save} disabled={!dirty || pending} size="sm">
+          {pending ? "Saving…" : draftPlan ? `Save ${planById(draftPlan)?.name ?? "choice"} · ${draftInterval}` : "Choose a plan"}
+        </Button>
+        {!dirty && saved && <span className="text-xs text-charcoal-soft">This is the choice stored on this workspace.</span>}
+      </div>
+
+      {error && <p className="mt-3 text-xs text-clay">{error}</p>}
+
       <p className="mt-4 text-xs text-charcoal-soft">
-        Reference price book — no payment provider is connected, so nothing can be charged yet, and plan limits are not
+        Reference price book — no payment provider is connected, so saving a choice charges nothing. Plan limits are not
         enforced until billing and monthly credit grants ship.
       </p>
     </div>
