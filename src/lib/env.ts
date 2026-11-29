@@ -56,6 +56,10 @@ const envSchema = z.object({
   // each email to the server log, labelled "not sent", and nothing is delivered.
   SMTP_URL: z.string().default(""),
   EMAIL_FROM: z.string().default("Banyan <no-reply@localhost>"),
+  // Card checkout (docs/mvp-blockers/11-no-way-to-pay.md). Empty: Plan & billing
+  // stays a recorded choice that charges nothing and says so. Set to a Stripe
+  // secret key (test mode first) to let the saved plan open Stripe Checkout.
+  STRIPE_SECRET_KEY: z.string().default(""),
   WORKER_SECRET: z.string().default(DEV_WORKER_SECRET),
   // Daily cap on live managed-model calls per workspace (quota applies to live
   // calls only; the labeled template fallback is never quota-limited). One

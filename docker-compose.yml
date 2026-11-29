@@ -44,6 +44,9 @@ x-app-env: &app-env
   # Transactional email (US-010). Empty SMTP_URL: logged as not sent, verification not required.
   SMTP_URL: ${SMTP_URL:-}
   EMAIL_FROM: ${EMAIL_FROM:-Banyan <no-reply@localhost>}
+  # Card checkout (Plan & billing). Empty keeps the page a recorded choice that charges
+  # nothing. Test-mode key first; Banyan never sees card data.
+  STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
   SEED_USER_EMAIL: ${SEED_USER_EMAIL:-founder@banyan.ai}
   SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-}
   # Sign-in providers (docs/SSO.md); each is offered only when both values are set.
