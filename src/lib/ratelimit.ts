@@ -61,6 +61,9 @@ let clientPromise: Promise<Redis> | null = null;
 /** While the connection is being (re)established, use the in-process limiter. */
 let redisUnavailableUntil = 0;
 const CONNECT_WAIT_MS = 1_500;
+/** After a slow-but-live connect, try the shared window again almost at once. */
+const RETRY_SOON_MS = 250;
+/** After a real failure, stay on the per-process limiter for a moment. */
 const DEGRADED_FOR_MS = 5_000;
 
 async function redisClient(): Promise<Redis> {
@@ -80,7 +83,9 @@ async function redisClient(): Promise<Redis> {
         enableOfflineQueue: true,
         lazyConnect: true,
         commandTimeout: 500,
-        connectTimeout: 1_000,
+        // Container DNS and TCP can be slow for a second or two at start; a 1 s
+        // connect timeout turned that into a spurious "unavailable" at boot.
+        connectTimeout: 3_000,
       });
       // ioredis re-emits 'error' on every failed reconnect; without a listener
       // Node would throw an unhandled 'error' event.
@@ -144,8 +149,12 @@ export async function rateLimit(key: string, limit: number, windowMs: number): P
     const [allowed, retry] = (await redis.eval(SLIDING_WINDOW_LUA, 1, `ratelimit:${key}`, now, windowMs, limit, member)) as [number, number];
     return allowed === 1 ? { ok: true, retryAfterMs: 0 } : { ok: false, retryAfterMs: Math.max(1, Number(retry)) };
   } catch (err) {
-    redisUnavailableUntil = Date.now() + DEGRADED_FOR_MS;
-    if (Date.now() - warnedAt > 60_000) {
+    const stillConnecting = (err as Error).message.includes("did not connect within");
+    // A connection that is still being established is not an outage: back off
+    // just long enough for the next request to find it ready, and stay quiet.
+    // A real failure gets a longer degraded window and one warning a minute.
+    redisUnavailableUntil = Date.now() + (stillConnecting ? RETRY_SOON_MS : DEGRADED_FOR_MS);
+    if (!stillConnecting && Date.now() - warnedAt > 60_000) {
       warnedAt = Date.now();
       console.warn(`[ratelimit] Redis unavailable, using the per-process limiter: ${(err as Error).message}`);
     }
