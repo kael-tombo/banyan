@@ -36,7 +36,8 @@ RUN npx prisma generate \
 # Never deployed: the runtime stage below copies only from build.
 FROM deps AS tools
 COPY . .
-ENV DATABASE_URL=file:./build-placeholder.db \n    APP_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+ENV DATABASE_URL=file:./build-placeholder.db \
+    APP_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 RUN npx prisma generate
 
 # ---- runtime: non-root, production dependencies only ----
@@ -50,6 +51,10 @@ COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/prisma ./prisma
 COPY --from=build --chown=node:node /app/package.json /app/next.config.ts ./
+# next.config.ts imports this pure module for the security headers. The runtime
+# stage copies only build output, so without the file `next start` cannot load
+# the config and the container exits with MODULE_NOT_FOUND.
+COPY --from=build --chown=node:node /app/src/lib/security-headers.ts ./src/lib/security-headers.ts
 # The OpenCode runtime's session store (AGENT_OPENCODE_DB defaults under here). Mount a volume on it.
 RUN mkdir -p /app/.data && chown node:node /app/.data
 USER node
