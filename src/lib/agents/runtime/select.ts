@@ -19,12 +19,23 @@ export type RuntimeSelection = {
 
 /** Pure: decide the runtime from configuration. Tests pin every branch. */
 export function resolveRuntimeSelection(cfg: {
-  agentRuntime: "direct" | "opencode";
+  agentRuntime: "direct" | "opencode" | "platform";
   /** True once the embedded OpenCode runtime exists in this build (R2). */
   opencodeAvailable: boolean;
   /** True when the strong tier is configured, as env validation requires for opencode. */
   strongModelConfigured: boolean;
+  /** True when the platform URL, project key and signing secret are all set. */
+  platformConfigured: boolean;
 }): RuntimeSelection {
+  if (cfg.agentRuntime === "platform") {
+    if (!cfg.platformConfigured) {
+      return {
+        runtime: "direct",
+        reason: "AGENT_RUNTIME=platform, but AGENT_PLATFORM_URL, AGENT_PLATFORM_API_KEY or AGENT_PLATFORM_SIGNING_SECRET is missing. Serving single-shot direct calls, labelled as a degradation.",
+      };
+    }
+    return { runtime: "platform", reason: "AGENT_RUNTIME=platform: tasks run on the central-brain agent platform over HTTP." };
+  }
   if (cfg.agentRuntime === "opencode") {
     if (!cfg.opencodeAvailable) {
       return {
@@ -50,5 +61,6 @@ export function currentRuntimeSelection(): RuntimeSelection {
     agentRuntime: env.AGENT_RUNTIME,
     opencodeAvailable: Number(process.versions.node.split(".")[0]) >= 24,
     strongModelConfigured: env.AGENT_MODEL_STRONG !== "",
+    platformConfigured: env.AGENT_PLATFORM_URL !== "" && env.AGENT_PLATFORM_API_KEY !== "" && env.AGENT_PLATFORM_SIGNING_SECRET !== "",
   });
 }

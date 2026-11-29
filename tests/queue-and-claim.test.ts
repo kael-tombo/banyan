@@ -4,6 +4,7 @@ import {
   JOB,
   jobPayload,
   publicationJobOptions,
+  maintenanceJobOptions,
   enqueuePublicationAttempt,
   enqueue,
   queueConfigured,
@@ -63,6 +64,14 @@ describe("publication job options (US-005)", () => {
   it("keeps failed jobs as a dead-letter record", () => {
     expect(publicationJobOptions("p1", at(0), now).removeOnFail).toBeTruthy();
     expect(publicationJobOptions("p1", at(0), now).attempts).toBeGreaterThan(1);
+  });
+});
+
+describe("maintenance sweep job options (US-005)", () => {
+  it("retries a transient database/queue failure instead of dead-lettering the occurrence", () => {
+    expect(maintenanceJobOptions.attempts).toBeGreaterThan(1);
+    expect(maintenanceJobOptions.backoff).toMatchObject({ type: "exponential" });
+    expect(maintenanceJobOptions.removeOnFail).toBeTruthy();
   });
 });
 

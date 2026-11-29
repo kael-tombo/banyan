@@ -1,6 +1,7 @@
 import { recordActivity } from "@/lib/activity";
 import { env } from "@/lib/env";
 import { recordAgentRun } from "@/lib/model/router";
+import { currentRuntimeSelection } from "../select";
 import { ROSTER } from "../roster";
 import type { RuntimeAgent } from "../types";
 import type { OpenCodeRunResult } from "./runtime";
@@ -24,20 +25,24 @@ export async function runAgentTask(args: {
   /** Decides whether the run counts as ok in the ledger. Defaults to the runtime's own status. */
   succeeded?: (result: OpenCodeRunResult) => boolean;
 }): Promise<OpenCodeRunResult> {
-  // Loaded here so a deployment on the direct runtime never imports the SDK's wrapper.
-  const { getOpenCodeRuntime } = await import("./host");
   let result: OpenCodeRunResult;
   try {
-    result = await getOpenCodeRuntime().run({
-      workspaceId: args.workspaceId,
-      taskId: args.taskId,
-      runId: args.runId,
-      agent: args.agent,
-      brief: args.brief,
-      budget: { maxSteps: ROSTER[args.agent].steps, maxTokens: env.AGENT_RUN_MAX_TOKENS },
-      context: args.context,
-      followUp: args.followUp,
-    });
+    if (currentRuntimeSelection().runtime === "platform") {
+      result = await runOnPlatform(args);
+    } else {
+      // Loaded here so a deployment on the direct runtime never imports the SDK's wrapper.
+      const { getOpenCodeRuntime } = await import("./host");
+      result = await getOpenCodeRuntime().run({
+        workspaceId: args.workspaceId,
+        taskId: args.taskId,
+        runId: args.runId,
+        agent: args.agent,
+        brief: args.brief,
+        budget: { maxSteps: ROSTER[args.agent].steps, maxTokens: env.AGENT_RUN_MAX_TOKENS },
+        context: args.context,
+        followUp: args.followUp,
+      });
+    }
   } catch (err) {
     await recordIncident(args, `it could not run: ${(err as Error).message.slice(0, 200)}`, {});
     throw err;
@@ -47,9 +52,11 @@ export async function runAgentTask(args: {
     await recordAgentRun({
       workspaceId: args.workspaceId,
       purpose: args.purpose,
-      runtime: "opencode",
+      runtime: result.runtime === "platform" ? "platform" : "opencode",
       perModel: result.perModel,
-      reportedCostUsd: result.costUsd > 0 ? result.costUsd : undefined,
+      // The reported price stands only when the whole session tree priced itself;
+      // otherwise the ledger prices from the table and warns about unpriced models.
+      reportedCostUsd: result.costUsd > 0 && result.costComplete ? result.costUsd : undefined,
       steps: result.usage.steps,
       toolCalls: result.usage.toolCalls,
       latencyMs: result.latencyMs,
@@ -58,8 +65,42 @@ export async function runAgentTask(args: {
       attempt: args.attempt,
     });
   }
-  if (result.status !== "completed") await recordIncident(args, incidentReason(result), { status: result.status, tokens: result.tokens, sessionRef: result.sessionRef });
+  if (result.status !== "completed") await recordIncident(args, incidentReason(result), { status: result.status, tokens: result.tokens, runRef: result.sessionRef });
   return result;
+}
+
+/**
+ * One agent run on the central-brain platform, shaped like an embedded run so every caller
+ * (planner, researcher, writer, critic, commander) parses and records it the same way. A
+ * deferred run is marked stopped: the handler then uses its template instead of paying again.
+ */
+async function runOnPlatform(args: Parameters<typeof runAgentTask>[0]): Promise<OpenCodeRunResult> {
+  const { runPlatformAgent } = await import("../platform/client");
+  const run = await runPlatformAgent({
+    workspaceId: args.workspaceId,
+    agent: args.agent as Parameters<typeof runPlatformAgent>[0]["agent"],
+    brief: args.followUp ? `${args.brief}\n\n${args.followUp}` : args.brief,
+    taskId: args.taskId,
+    context: args.context,
+    runId: `${args.taskId}:${args.runId}`,
+  });
+  const tokens = run.inputTokens + run.outputTokens;
+  return {
+    status: run.status,
+    proposals: [],
+    usage: { inputTokens: run.inputTokens, outputTokens: run.outputTokens, steps: run.steps, toolCalls: 0, subagents: 0 },
+    sessionRef: run.sessionRef,
+    summary: run.answer,
+    runtime: "platform",
+    // The platform routes by tier and does not report a model; the ledger records the usage it reported.
+    perModel: [{ model: "central-brain-platform", inputTokens: run.inputTokens, outputTokens: run.outputTokens }],
+    costUsd: 0,
+    costComplete: false,
+    latencyMs: run.latencyMs,
+    stopped: run.deferredReason ? "budget" : null,
+    tokens,
+    question: null,
+  };
 }
 
 /** Plain words for why a run did not finish. */
@@ -81,3 +122,6 @@ async function recordIncident(args: { workspaceId: string; taskId: string; agent
 }
 
 export const modelsOf = (result: OpenCodeRunResult) => [...new Set(result.perModel.map((m) => m.model))].join("+") || "unknown model";
+
+/** How a label names the runtime that served the run. */
+export const runtimeLabel = (result: Pick<OpenCodeRunResult, "runtime">) => (result.runtime === "platform" ? "Central-brain platform" : "OpenCode");

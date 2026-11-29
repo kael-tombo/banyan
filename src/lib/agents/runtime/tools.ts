@@ -45,6 +45,10 @@ export const AGENT_TOOLS = {
     kind: "propose",
     description: "Save one channel post as a draft waiting for review. It is never published by this tool.",
   },
+  banyan_propose_post: {
+    kind: "propose",
+    description: "Save one channel post as a proposal the founder can accept into the review queue. Never published by this tool.",
+  },
   banyan_propose_strategy: {
     kind: "propose",
     description: "Save a distribution strategy as a proposal waiting for the founder's approval.",

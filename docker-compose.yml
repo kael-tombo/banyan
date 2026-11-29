@@ -20,6 +20,23 @@ x-app-env: &app-env
   WORKER_SECRET: ${WORKER_SECRET:?set WORKER_SECRET in .env}
   NEXT_PUBLIC_APP_URL: ${COMPOSE_APP_URL:-http://localhost:${WEB_PORT:-3000}}
   AI_PROVIDER: ${AI_PROVIDER:-}
+  # Embedded agent runtime (ADR-006). Direct is the always-available default;
+  # opencode needs Node 24 (this image) and the model tiers below.
+  AGENT_RUNTIME: ${AGENT_RUNTIME:-direct}
+  AGENT_MODEL_STRONG: ${AGENT_MODEL_STRONG:-}
+  AGENT_MODEL_FAST: ${AGENT_MODEL_FAST:-}
+  AGENT_MODEL_CRITIC: ${AGENT_MODEL_CRITIC:-}
+  # Central-brain agent platform (AGENT_RUNTIME=platform). The tool URL must be reachable *from the platform*;
+  # it is this app's public origin here, not a container-internal name.
+  AGENT_PLATFORM_URL: ${AGENT_PLATFORM_URL:-}
+  AGENT_PLATFORM_API_KEY: ${AGENT_PLATFORM_API_KEY:-}
+  AGENT_PLATFORM_SIGNING_SECRET: ${AGENT_PLATFORM_SIGNING_SECRET:-}
+  AGENT_PLATFORM_TOOL_URL: ${AGENT_PLATFORM_TOOL_URL:-}
+  # The OpenAI-compatible gateway credential for the custom `banyan` provider declared in
+  # AGENT_OPENCODE_PROVIDERS. OpenCode reads it from this variable; the key stays out of config.
+  BANYAN_API_KEY: ${BANYAN_API_KEY:-${OPENAI_API_KEY:-}}
+  # The critic's provider (a different model family from the writers) uses the same gateway key.
+  OPENAI_GATEWAY_API_KEY: ${OPENAI_GATEWAY_API_KEY:-${OPENAI_API_KEY:-}}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
   OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
   OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
@@ -101,6 +118,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
     stop_grace_period: 20s
@@ -124,6 +143,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
     stop_grace_period: 30s

@@ -2,7 +2,8 @@ import type { z, ZodTypeAny } from "zod";
 import { extractJSON } from "@/lib/ai/provider";
 import { log } from "@/lib/log";
 import { checkRunQuota } from "@/lib/model/router";
-import { modelsOf, runAgentTask } from "./agent-task";
+import { countTaskNotes } from "./banyan-tools";
+import { modelsOf, runAgentTask, runtimeLabel } from "./agent-task";
 
 /**
  * The research task as an agent run (roadmap R2's first task type). The researcher reads the
@@ -54,11 +55,16 @@ export async function researchWithAgent<S extends ZodTypeAny>(args: { workspaceI
   const parsed = result.status === "completed" ? parse(result.summary) : null;
   if (!parsed?.success) {
     const error = result.status !== "completed" ? `Agent run ${result.status}: ${result.summary.slice(0, 200)}` : "The agent's final answer was not the research brief.";
-    log("warn", "agent_run_fallback", { purpose: "research", status: result.status, error, answer: result.summary.slice(0, 300), sessionRef: result.sessionRef }, "worker");
+    // The session pointer is not a secret (an operator needs it to debug a crashed
+    // run); it is logged as runRef because log redaction matches /session/i.
+    log("warn", "agent_run_fallback", { purpose: "research", status: result.status, error, answer: result.summary.slice(0, 300), runRef: result.sessionRef }, "worker");
     // A run stopped at its budget or deadline must not lead to another paid call: the caller uses the template.
     return { ok: false, reason: error, stopped: result.stopped !== null };
   }
-  return { ok: true, data: parsed.data as z.output<S>, label: `OpenCode researcher agent (${modelsOf(result)})`, notes: result.proposals.length, sessionRef: result.sessionRef };
+  // Count the notes the task actually recorded: the platform reports no proposals list, and an
+  // embedded run's proposals are not notes either.
+  const notes = await countTaskNotes(args.workspaceId, args.taskId).catch(() => result.proposals.length);
+  return { ok: true, data: parsed.data as z.output<S>, label: `${runtimeLabel(result)} researcher agent (${modelsOf(result)})`, notes, sessionRef: result.sessionRef };
 }
 
 /** Lists past the brief's limits are cut rather than discarded: the run that wrote them was paid for. */

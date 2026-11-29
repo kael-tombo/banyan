@@ -10,6 +10,7 @@ vi.mock("@/lib/agents/runtime/opencode/agent-task", () => ({
     return runs.next;
   }),
   modelsOf: () => "anthropic/claude-sonnet-5-5",
+  runtimeLabel: () => "OpenCode",
 }));
 vi.mock("@/lib/model/router", () => ({ checkRunQuota: vi.fn(async () => ({ allowed: true, reason: null, remaining: 5 })) }));
 

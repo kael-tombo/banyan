@@ -167,6 +167,7 @@ model Workspace {
   recommendations Recommendation[]
   modelCalls      ModelCall[]
   chatMessages    ChatMessage[]
+  chatProposals   ChatProposal[]
   onboardingStages OnboardingStage[]
   productAnalyses  ProductAnalysis[]
 
@@ -734,6 +735,36 @@ model ChatMessage {
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, createdAt])
+}
+
+/// A proposal the command-center agent made in chat (R6). Chat turns have no
+/// AgentTask, so these cannot reuse the task-bound rows: a proposal is stored
+/// here, inert, until the founder accepts or dismisses it. Accepting creates the
+/// canonical record (a draft in the approval queue, or an open recommendation)
+/// through the normal model, with the founder as the actor. `kind` and `status`
+/// are validated strings; `payload` is kind-specific JSON.
+model ChatProposal {
+  id          String   @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // draft | recommendation
+  kind        String
+  // open | accepted | dismissed
+  status      String   @default("open")
+  title       String
+  summary     String
+  payload     String
+  // Idempotent by content: a replayed tool call returns this row instead of adding another.
+  dedupeKey   String
+  // The record created on acceptance (ContentItem or Recommendation id).
+  acceptedRef String?
+  decidedAt   DateTime?
+  decidedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([workspaceId, dedupeKey])
+  @@index([workspaceId, status])
 }
 
 /// One analysis of a product's public website (US-021, US-022). The result is

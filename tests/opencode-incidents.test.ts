@@ -44,6 +44,7 @@ const result = (over: Record<string, unknown> = {}) => ({
   perModel: [{ model: "anthropic/claude-haiku-5-5", inputTokens: 1000, outputTokens: 200 }],
   usage: { steps: 3, toolCalls: 2, inputTokens: 1000, outputTokens: 200, subagents: 0 },
   costUsd: 0,
+  costComplete: true,
   latencyMs: 10,
   proposals: [],
   sessionRef: "w:ses_1",
@@ -64,6 +65,17 @@ describe("the incident log", () => {
     await runAgentTask(args);
     expect(state.activity).toEqual([]);
     expect(state.ledger).toEqual([expect.objectContaining({ ok: true })]);
+  });
+
+  it("gives the ledger the reported cost only when the whole session tree priced itself", async () => {
+    state.next = result({ costUsd: 0.005, costComplete: true });
+    await runAgentTask(args);
+    expect(state.ledger[0]).toMatchObject({ reportedCostUsd: 0.005 });
+
+    state.next = result({ costUsd: 0.003, costComplete: false }); // one model did not report a cost
+    await runAgentTask(args);
+    // A partial sum must not pose as the run's cost; the ledger prices from the table instead.
+    expect(state.ledger[1]).toMatchObject({ reportedCostUsd: undefined });
   });
 
   it("records a run stopped at its token budget, with the numbers, and still writes its ledger row", async () => {

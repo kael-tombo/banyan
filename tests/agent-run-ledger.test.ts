@@ -73,6 +73,14 @@ describe("evaluateRunQuota (ADR-007 decision 1)", () => {
     expect(evaluateRunQuota({ liveModelActionsToday: 2 + 3, limitPerDay: 5 }).allowed).toBe(false);
   });
 
+  it("a run family reserves all of its units before the first member starts", () => {
+    const d = evaluateRunQuota({ liveModelActionsToday: 4, limitPerDay: 5 }, 2); // the writer + critic family, one slot left
+    expect(d.allowed).toBe(false);
+    expect(d.reason).toMatch(/run family of 2/);
+    expect(evaluateRunQuota({ liveModelActionsToday: 3, limitPerDay: 5 }, 2).allowed).toBe(true);
+    expect(evaluateRunQuota({ liveModelActionsToday: 3, limitPerDay: 5 }, 2).remaining).toBe(0); // 5 - 3 - 2
+  });
+
   it("never admits a run against a zero limit", () => {
     expect(evaluateRunQuota({ liveModelActionsToday: 0, limitPerDay: 0 }).allowed).toBe(false);
   });

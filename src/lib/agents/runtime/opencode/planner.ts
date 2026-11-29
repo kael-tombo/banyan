@@ -2,7 +2,8 @@ import type { z, ZodTypeAny } from "zod";
 import { extractJSON } from "@/lib/ai/provider";
 import { log } from "@/lib/log";
 import { checkRunQuota } from "@/lib/model/router";
-import { modelsOf, runAgentTask } from "./agent-task";
+import { currentRuntimeSelection } from "../select";
+import { modelsOf, runAgentTask, runtimeLabel } from "./agent-task";
 
 /**
  * The plan for a goal, drafted by the planner agent (R4). The planner may ask the founder one
@@ -20,13 +21,16 @@ export type AgentPlan<T> =
 const PLAN_JSON =
   'Finish with ONLY JSON: {"summary": string, "assumptions": [string], "missingInfo": [string], "risks": [string], "phases": [{"name": string, "description": string, "taskTypes": [string]}]}';
 
-export function plannerBrief(goalAndContext: string): string {
+export function plannerBrief(goalAndContext: string, opts: { canAsk?: boolean } = {}): string {
   return [
     goalAndContext,
     "",
     "Turn this goal into an honest, testable plan. Every claim about the market or audience is an assumption to validate.",
     "Use banyan_read_context for the product's facts. Phases map to: research, strategy, campaign_plan, content_draft, approval_gate, publish, measure, evaluate, recommend.",
-    "If one thing essential to the plan is missing and nothing in the goal or the context answers it, ask the founder with banyan_ask_founder, then stop.",
+    opts.canAsk === false
+      ? // The platform roster has no ask tool and no way to resume a session: list what is missing instead.
+        "Do not ask a question. List everything you need to know in missingInfo."
+      : "If one thing essential to the plan is missing and nothing in the goal or the context answers it, ask the founder with banyan_ask_founder, then stop.",
     "Otherwise do not ask: list what is missing in missingInfo.",
     PLAN_JSON,
   ].join("\n");
@@ -72,7 +76,7 @@ export async function planWithAgent<S extends ZodTypeAny>(args: {
     taskId: args.taskId,
     runId,
     agent: "planner",
-    brief: plannerBrief(args.goalAndContext),
+    brief: plannerBrief(args.goalAndContext, { canAsk: currentRuntimeSelection().runtime !== "platform" }),
     followUp: args.previous ? answerFollowUp(args.previous) : undefined,
     context: args.previous ? { asked: "1" } : {},
     purpose: "plan_draft",
@@ -87,5 +91,5 @@ export async function planWithAgent<S extends ZodTypeAny>(args: {
     log("warn", "agent_run_fallback", { purpose: "plan_draft", status: result.status, error, answer: result.summary.slice(0, 300) }, "worker");
     return { ok: false, reason: error, stopped: result.stopped !== null };
   }
-  return { ok: true, data: parsed.data as z.output<S>, label: `OpenCode planner agent (${modelsOf(result)})` };
+  return { ok: true, data: parsed.data as z.output<S>, label: `${runtimeLabel(result)} planner agent (${modelsOf(result)})` };
 }

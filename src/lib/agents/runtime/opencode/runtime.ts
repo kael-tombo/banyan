@@ -36,7 +36,7 @@ export interface OpenCodeHost {
     prompt(input: { sessionID: string; text: string }): Promise<unknown>;
     interrupt(input: { sessionID: string }): Promise<unknown>;
   };
-  message: { list(input: { sessionID: string; order?: "asc" | "desc"; limit?: number }): Promise<{ data: V2Message[] }> };
+  message: { list(input: { sessionID: string; order?: "asc" | "desc"; limit?: number; cursor?: string }): Promise<{ data: V2Message[]; cursor?: { next?: string | null; previous?: string | null } }> };
   experimental: { session: { wait(input: { sessionID: string }): Promise<unknown> } };
 }
 
@@ -45,6 +45,10 @@ export type StopReason = "budget" | "timeout";
 export type OpenCodeRunResult = AgentRunResult & {
   perModel: RunModelUsage[];
   costUsd: number;
+  /** True only when every assistant message in the session tree reported a cost, so the
+   *  sum is a total. With it false, the ledger prices from the price table instead —
+   *  a partial sum must never pose as a run's cost (ADR-007 honest pricing). */
+  costComplete: boolean;
   latencyMs: number;
   stopped: StopReason | null;
   tokens: number;
@@ -77,14 +81,37 @@ export function taskForSession(sessionID: string) {
 const tokenTotal = (t?: V2Message["tokens"]) => (t?.input ?? 0) + (t?.output ?? 0) + (t?.reasoning ?? 0) + (t?.cache?.read ?? 0) + (t?.cache?.write ?? 0);
 const textOf = (m: V2Message) => (m.content ?? []).filter((c) => c.type === "text" && c.text).map((c) => c.text).join("").trim();
 
+/** One message.list page and the pagination backstop: 50 pages = 10,000 messages, which the
+ *  roster's hard step limit makes unreachable; the cap only stops a pathological session
+ *  from running up list calls forever. */
+const PAGE = 200;
+const MAX_MESSAGE_PAGES = 50;
+
 export class OpenCodeAgentRuntime implements AgentRuntime {
   readonly name = "opencode" as const;
 
   constructor(private readonly opts: Options) {}
 
-  private async messages(host: OpenCodeHost, sessionID: string): Promise<V2Message[]> {
-    const res = await host.message.list({ sessionID, order: "asc", limit: 200 });
+  /** The tail of the session for liveness checks: one list call, as before. */
+  private async recent(host: OpenCodeHost, sessionID: string, limit = PAGE): Promise<V2Message[]> {
+    const res = await host.message.list({ sessionID, order: "asc", limit });
     return res.data ?? [];
+  }
+
+  /** The whole history in ascending order for pricing, paged on the list's next cursor.
+   *  `truncated` true means the page cap hit and the sums understate the run: the caller
+   *  must not present them as the run's tokens or cost. */
+  private async messages(host: OpenCodeHost, sessionID: string): Promise<{ list: V2Message[]; truncated: boolean }> {
+    const list: V2Message[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < MAX_MESSAGE_PAGES; page++) {
+      const res = await host.message.list({ sessionID, order: "asc", limit: PAGE, cursor });
+      const data = res.data ?? [];
+      list.push(...data);
+      if (data.length < PAGE || !res.cursor?.next) return { list, truncated: false };
+      cursor = res.cursor.next;
+    }
+    return { list, truncated: true };
   }
 
   async run(spec: AgentTaskSpec): Promise<OpenCodeRunResult> {
@@ -101,7 +128,7 @@ export class OpenCodeAgentRuntime implements AgentRuntime {
         metadata: { ...spec.context, workspaceId: spec.workspaceId, taskId: spec.taskId, runId: spec.runId },
       });
       // A resumed attempt already has its prompt: sending it again would ask for the work twice.
-      const users = (await this.messages(host, sessionID)).filter((m) => m.type === "user");
+      const users = (await this.recent(host, sessionID)).filter((m) => m.type === "user");
       if (!users.length) {
         await host.sessions.prompt({ sessionID, text: spec.followUp ? `${spec.brief}
 
@@ -135,7 +162,7 @@ ${spec.followUp}` : spec.brief });
     const idle = (async () => {
       for (;;) {
         await host.experimental.session.wait({ sessionID });
-        if (settled || (await this.messages(host, sessionID)).at(-1)?.type === "idle") return "idle" as const;
+        if (settled || (await this.recent(host, sessionID)).at(-1)?.type === "idle") return "idle" as const;
         await new Promise((r) => setTimeout(r, this.opts.pollMs ?? 2000));
       }
     })();
@@ -157,10 +184,11 @@ ${spec.followUp}` : spec.brief });
   }
 
   private async result(host: OpenCodeHost, sessionID: string, stop: "idle" | "budget" | "timeout", started: number): Promise<OpenCodeRunResult> {
-    const messages = await this.messages(host, sessionID);
+    const { list: messages, truncated } = await this.messages(host, sessionID);
     const assistants = messages.filter((m) => m.type === "assistant");
     const byModel = new Map<string, RunModelUsage>();
     let costUsd = 0;
+    let costComplete = true;
     let toolCalls = 0;
     const proposals: ProposalRef[] = [];
     let question: string | null = null;
@@ -173,7 +201,8 @@ ${spec.followUp}` : spec.brief });
       row.inputTokens += (m.tokens?.input ?? 0) + (m.tokens?.cache?.read ?? 0) + (m.tokens?.cache?.write ?? 0);
       row.outputTokens += (m.tokens?.output ?? 0) + (m.tokens?.reasoning ?? 0);
       byModel.set(model, row);
-      costUsd += typeof m.cost === "number" ? m.cost : 0;
+      if (typeof m.cost !== "number") costComplete = false;
+      costUsd += m.cost ?? 0;
       for (const c of m.content ?? []) {
         if (c.type !== "tool") continue;
         toolCalls++;
@@ -207,6 +236,7 @@ ${spec.followUp}` : spec.brief });
       runtime: "opencode",
       perModel,
       costUsd,
+      costComplete: costComplete && perModel.length > 0 && !truncated,
       latencyMs: Date.now() - started,
       stopped: stop === "idle" ? null : stop,
       question,

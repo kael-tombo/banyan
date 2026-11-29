@@ -85,6 +85,35 @@ describe("OpenCodeAgentRuntime", () => {
     expect(r.sessionRef).toBe(`worker-a:${sessionIdFor(spec())}`);
   });
 
+  it("prices a session past one list page in full, following the list's next cursor", async () => {
+    const pageA: V2Message[] = Array.from({ length: 200 }, () => assistant({ cost: 0.001, tokens: { input: 10, output: 2 } }));
+    const pageB: V2Message[] = [assistant({ cost: 0.004, tokens: { input: 10, output: 2 } }), { id: "msg_idle", type: "idle", outcome: "succeeded" }];
+    const feed: V2Message[][] = [pageA, pageB, pageA, pageB]; // recent (prompt check), recent (poll), then the paged price read
+    const calls: Array<{ cursor?: string } | undefined> = [];
+    const host: OpenCodeHost = {
+      sessions: {
+        create: vi.fn(async ({ id }) => ({ id }) as V2Session),
+        get: vi.fn(async ({ sessionID }) => ({ id: sessionID }) as V2Session),
+        prompt: vi.fn(async () => {}),
+        interrupt: vi.fn(async () => {}),
+      },
+      message: {
+        list: vi.fn(async (input: { cursor?: string }) => {
+          calls.push({ cursor: input.cursor });
+          return { data: feed.shift()!, cursor: calls.length % 2 === 1 ? { next: `next-${calls.length}` } : {} };
+        }),
+      },
+      experimental: { session: { wait: vi.fn(async () => {}) } },
+    };
+    const r = await runtime(host).run(spec());
+    expect(calls[0]).toMatchObject({ cursor: undefined }); // liveness reads the tail without a cursor
+    expect(calls[2]).toMatchObject({ cursor: undefined }); // the price read starts fresh at page 1
+    expect(calls[3]).toMatchObject({ cursor: "next-3" }); // page 2 of the price read carries page 1's cursor
+    expect(r.usage.steps).toBe(201); // 200 from page A plus the assistant on page B
+    expect(r.costUsd).toBeCloseTo(0.204); // 200 x 0.001 + 0.004: every step priced, none left out
+    expect(r.costComplete).toBe(true);
+  });
+
   it("reattaches to a resumed attempt without sending the prompt again, so the work is not asked for twice", async () => {
     const { host, calls } = fakeHost({ existing: [{ id: "msg_user", type: "user", text: "Research this." }, assistant(), { id: "i", type: "idle", outcome: "succeeded" }] });
     const r = await runtime(host).resume(spec());
