@@ -363,12 +363,12 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => setPaletteOpen(true)}
-                className="hidden h-8 w-48 items-center gap-2 rounded-lg border border-bark/12 bg-canvas px-2.5 text-left text-[13px] text-muted transition-colors hover:border-bark/25 sm:flex lg:w-64"
+                className="hidden h-8 w-40 items-center gap-2 rounded-lg border border-bark/12 bg-canvas px-2.5 text-left text-[13px] text-muted transition-colors hover:border-bark/25 sm:flex lg:w-64"
                 aria-label="Open command palette"
               >
                 <Search size={16} className="shrink-0" aria-hidden="true" />
                 <span className="flex-1 truncate">Search</span>
-                <kbd className="flex h-5 items-center rounded border border-bark/15 bg-white px-1.5 font-mono text-[11px] leading-none text-muted">
+                <kbd className="hidden h-5 items-center rounded border border-bark/15 bg-white px-1.5 font-mono text-[11px] leading-none text-muted lg:flex">
                   {shortcut}
                 </kbd>
               </button>
