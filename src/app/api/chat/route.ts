@@ -10,7 +10,11 @@ import {
   type ChatBriefInput,
   type ChatHistoryItem,
 } from "@/lib/agents/chat";
+import { currentRuntimeSelection } from "@/lib/agents/runtime/select";
+import { chatWithAgent } from "@/lib/agents/runtime/opencode/chat";
+import { nodeSupportsOpenCode } from "@/lib/agents/runtime/opencode/host";
 import { priorLearningLines } from "@/lib/learning-memory";
+import { listOpenProposals } from "@/lib/chat/proposals";
 import { z } from "zod";
 import { NextRequest } from "next/server";
 
@@ -19,6 +23,13 @@ import { NextRequest } from "next/server";
  * the Banyan agent. One thread per workspace; every reply is grounded in
  * records at send time and carries its model label so the interface can show
  * what generated it (live model vs labeled template fallback).
+ *
+ * R6: when the OpenCode runtime is selected and this process can run it, a
+ * reply is one agent session turn — the commander answers from records through
+ * its read tools and keeps what it read across turns. Any agent failure or
+ * quota refusal serves the same records-based template reply the no-model path
+ * serves, with the reason in the label: never a second paid call after a
+ * stopped run. Otherwise today's single grounded call serves the turn.
  */
 
 const sendSchema = z.object({
@@ -36,7 +47,7 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
     take: HISTORY_TAKE,
   });
-  return json({ messages: messages.reverse() });
+  return json({ messages: messages.reverse(), proposals: await listOpenProposals(ctx.workspace.id) });
 }
 
 export async function POST(req: NextRequest) {
@@ -133,6 +144,42 @@ export async function POST(req: NextRequest) {
     .slice(0, -1) // everything before the current message
     .map((m) => ({ role: m.role === "user" ? ("user" as const) : ("assistant" as const), content: m.content }));
 
+  // R6: the runtime-selected turn runs as one agent run — an embedded OpenCode
+  // session, or one central-brain platform run. Everything that goes wrong on
+  // the agent path serves the records-based template reply — the same one the
+  // no-model path builds — because a stopped run must not lead to another paid
+  // call. The single grounded call serves only a direct deployment.
+  const runtime = currentRuntimeSelection().runtime;
+  if (runtime === "platform" || (runtime === "opencode" && nodeSupportsOpenCode())) {
+    const agent = await chatWithAgent({ workspaceId: wid, content }).catch((err: Error) => ({
+      ok: false as const,
+      reason: `the agent runtime failed: ${err.message.slice(0, 160)}`,
+    }));
+    if (agent.ok) {
+      const assistantMessage = await prisma.chatMessage.create({
+        data: {
+          workspaceId: wid,
+          role: "assistant",
+          content: agent.answer,
+          modelLabel: agent.label,
+          isFallback: false,
+          latencyMs: agent.latencyMs,
+        },
+      });
+      return json({ userMessage, assistantMessage, proposals: await listOpenProposals(wid) });
+    }
+    const assistantMessage = await prisma.chatMessage.create({
+      data: {
+        workspaceId: wid,
+        role: "assistant",
+        content: fallbackChatReply(briefInput, content),
+        modelLabel: `Template reply: ${agent.reason.slice(0, 160)}`,
+        isFallback: true,
+      },
+    });
+    return json({ userMessage, assistantMessage, proposals: await listOpenProposals(wid) });
+  }
+
   const routed = await routeComplete({
     workspaceId: wid,
     purpose: "chat",
@@ -157,7 +204,7 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  return json({ userMessage, assistantMessage });
+  return json({ userMessage, assistantMessage, proposals: await listOpenProposals(wid) });
 }
 
 export async function DELETE(req: NextRequest) {

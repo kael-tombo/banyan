@@ -167,6 +167,7 @@ model Workspace {
   recommendations Recommendation[]
   modelCalls      ModelCall[]
   chatMessages    ChatMessage[]
+  chatProposals   ChatProposal[]
   onboardingStages OnboardingStage[]
   productAnalyses  ProductAnalysis[]
 
@@ -328,6 +329,10 @@ model ContentItem {
   generationMeta  String    @default("{}")
   // JSON: { hook, scenes: [...], onScreenText, caption, cta } for short-form video
   videoExtras     String    @default("{}")
+  // Free-form provenance ref. Agent-task drafts use "task:<taskId>" and are one per task,
+  // enforced by a partial unique index (migration 20261108150000_content_item_task_source_unique);
+  // Prisma does not model partial indexes, so the constraint is intentionally not visible here.
+  // Strategy-derived drafts share "strategy:<id>" across their items.
   sourceRef       String?
   // US-044: the approved strategy and messaging angle this draft serves, and
   // pre-review flags (banned terms, over-limit) as JSON [{code, message, ...}]
@@ -734,6 +739,36 @@ model ChatMessage {
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, createdAt])
+}
+
+/// A proposal the command-center agent made in chat (R6). Chat turns have no
+/// AgentTask, so these cannot reuse the task-bound rows: a proposal is stored
+/// here, inert, until the founder accepts or dismisses it. Accepting creates the
+/// canonical record (a draft in the approval queue, or an open recommendation)
+/// through the normal model, with the founder as the actor. `kind` and `status`
+/// are validated strings; `payload` is kind-specific JSON.
+model ChatProposal {
+  id          String   @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // draft | recommendation
+  kind        String
+  // open | accepted | dismissed
+  status      String   @default("open")
+  title       String
+  summary     String
+  payload     String
+  // Idempotent by content: a replayed tool call returns this row instead of adding another.
+  dedupeKey   String
+  // The record created on acceptance (ContentItem or Recommendation id).
+  acceptedRef String?
+  decidedAt   DateTime?
+  decidedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([workspaceId, dedupeKey])
+  @@index([workspaceId, status])
 }
 
 /// One analysis of a product's public website (US-021, US-022). The result is
