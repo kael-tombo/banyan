@@ -125,8 +125,6 @@ export type WithTransientDbRetryOptions = {
   maxDelayMs?: number;
   sleep?: (ms: number) => Promise<void>;
   onRetry?: (info: { attempt: number; error: string; nextDelayMs: number }) => void;
-  /** Return false to stop retrying for this error even if it looks transient. */
-  shouldRetry?: (err: unknown) => boolean;
 };
 
 /**
@@ -147,8 +145,7 @@ export async function withTransientDbRetry<T>(
     try {
       return await fn();
     } catch (err) {
-      const retryable = options.shouldRetry ? options.shouldRetry(err) : isTransientDbError(err);
-      if (!retryable || attempt >= attempts) throw err;
+      if (!isTransientDbError(err) || attempt >= attempts) throw err;
       const message = err instanceof Error ? err.message : String(err);
       options.onRetry?.({ attempt, error: message, nextDelayMs: delay });
       await sleep(delay);

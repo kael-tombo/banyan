@@ -45,10 +45,11 @@ async function runQueueWorker(): Promise<void> {
           return executePublication(publicationId);
         }
         case JOB.maintenanceSweep:
-          // A sweep can still land in a Postgres restart mid-run. Retrying here
-          // keeps the occurrence instead of dead-lettering it.
+          // A sweep can still land in a Postgres restart mid-run. One retry here
+          // covers a blip; longer outages are left to the job's own attempts and
+          // the next scheduled sweep, so the two do not multiply into a storm.
           return withTransientDbRetry(() => runMaintenanceSweep(), {
-            attempts: 4,
+            attempts: 2,
             onRetry: ({ attempt, error, nextDelayMs }) =>
               log("info", "maintenance.sweep.retry", { attempt, error, nextDelayMs }),
           });
