@@ -44,9 +44,18 @@ docker compose ps
 Expected: `postgres` and `redis` healthy, `migrate` `Exited (0)`, `web` healthy, `worker` up. Open
 `http://localhost:${WEB_PORT}`.
 
-To create the demo account: `npm run db:seed` from the host with `DATABASE_URL` pointing at the Compose database is
-not possible (Postgres is internal-only by design), so sign up in the UI, or run the seed inside the network:
-`docker compose run --rm migrate node_modules/.bin/prisma db seed` *(requires the seed's `tsx`; tracked in US-008)*.
+To create (or restore) the demo account, run the bundled seed inside the Compose network — Postgres is
+internal-only by design, so a host-side seed cannot reach it:
+
+```bash
+docker compose build   # produces dist/seed.js
+docker compose run --rm migrate node dist/seed.js
+```
+
+Set `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` in `.env` first. This stack runs with `NODE_ENV=production`, so the
+password must be at least 12 characters and the published default is refused. If the demo account already exists
+and its password is unknown, add `-e SEED_USER_RESET_PASSWORD=true` to the `run` command. The seed is otherwise
+idempotent and only re-seeds the `banyan-ai` workspace.
 
 ## 3. Everyday commands
 

@@ -92,6 +92,37 @@ default to `founder@banyan.ai` / `banyan-demopass`). The seed creates Banyan.ai'
 own first workspace — real product context, a starter distribution goal, one
 planned campaign and one planned experiment, and **no results**.
 
+### Recreating the demo login
+
+The seed is idempotent, so it is also the supported way to restore a working demo
+login after test data has been cleaned up:
+
+```bash
+npm run db:seed                                  # create/repair the demo account and workspace
+SEED_USER_RESET_PASSWORD=true npm run db:seed    # also reset an existing account's password
+```
+
+- `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` choose the credentials (defaults above).
+- Without `SEED_USER_RESET_PASSWORD=true`, an existing account keeps its current
+  password. The reset is an explicit opt-in, never the default.
+- In `NODE_ENV=production` the published default password is refused: set
+  `SEED_USER_PASSWORD` to at least 12 unique characters before seeding.
+- Re-seeding replaces only the demo workspace's seeded campaign, experiment,
+  profile and audience notes. It never touches another workspace or user.
+
+**Docker Compose:** the runtime image has no `tsx` and no `src/`, so the seed ships
+as a bundle at `dist/seed.js`. Rebuild after pulling changes, then run it inside
+the network (Postgres is not published to the host):
+
+```bash
+docker compose build
+docker compose run --rm -e SEED_USER_RESET_PASSWORD=true migrate node dist/seed.js
+```
+
+Compose passes `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` from `.env`; because the
+stack runs with `NODE_ENV=production`, that password must be at least 12
+characters. Then sign in with that address and password.
+
 ## Environment variables
 
 | Variable | Required | Purpose |
@@ -115,7 +146,8 @@ planned campaign and one planned experiment, and **no results**.
 | `FASTLANE_API_KEY` | no | Enables the Fastlane capability adapter (short-form creative; unverified until exercised) |
 | `MIGRATE_ON_BUILD` | no | `0` skips the build-time `prisma migrate deploy`; `strict` fails the build when migrations cannot be applied; default applies them and, on failure, prints a warning and continues (verify with `GET /api/health`) |
 | `USER_MODEL_KEYS_ENABLED` | no | Reserved: user-provided model keys are not implemented; managed access only |
-| `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` | no | Seeded demo account |
+| `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` | no | Seeded demo account (default `founder@banyan.ai` / `banyan-demopass`; the default password is refused in production) |
+| `SEED_USER_RESET_PASSWORD` | no | `true` makes the seed reset an existing demo account's password; otherwise it is left alone |
 
 ## Commands
 

@@ -27,19 +27,33 @@ export function seedPasswordProblem(password: string | undefined, nodeEnv = proc
   return null;
 }
 
+/**
+ * Opt-in password reset for an existing seeded account. Re-running the seed is
+ * otherwise idempotent and never changes a credential that may already be in
+ * use. Set `SEED_USER_RESET_PASSWORD=true` when the demo password is unknown
+ * (for example after a data cleanup) and you want the documented
+ * `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` to work again.
+ */
+export function seedPasswordResetRequested(value = process.env.SEED_USER_RESET_PASSWORD): boolean {
+  return value === "true";
+}
+
 export async function seedDemoDatabase(prisma: PrismaClient): Promise<{ email: string }> {
   const email = (process.env.SEED_USER_EMAIL || "founder@banyan.ai").toLowerCase();
   const problem = seedPasswordProblem(process.env.SEED_USER_PASSWORD);
   if (problem) throw new Error(problem);
   const password = process.env.SEED_USER_PASSWORD || DEFAULT_SEED_PASSWORD;
+  const passwordHash = await bcrypt.hash(password, 12);
+  const resetPassword = seedPasswordResetRequested();
 
   const user = await prisma.user.upsert({
     where: { email },
-    update: {},
+    // An existing account keeps its password unless a reset is asked for explicitly.
+    update: resetPassword ? { passwordHash } : {},
     create: {
       email,
       name: "Banyan Founder",
-      passwordHash: await bcrypt.hash(password, 12),
+      passwordHash,
       // Seeded accounts land directly in the app; onboarding is still available
       // to exercise by signing up with a new account.
       onboardingCompletedAt: new Date(),

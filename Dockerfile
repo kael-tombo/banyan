@@ -30,6 +30,7 @@ ENV DATABASE_URL=file:./build-placeholder.db \
 RUN npx prisma generate \
  && npm run build \
  && npm run build:worker \
+ && npm run build:seed \
  && npm prune --omit=dev --legacy-peer-deps=false
 
 # ---- tools: source + dev dependencies for one-off operator scripts (scripts/smoke-prod.sh) ----

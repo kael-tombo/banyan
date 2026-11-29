@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { logLine, redact, REDACTED } from "@/lib/log";
-import { seedPasswordProblem, DEFAULT_SEED_PASSWORD } from "@/lib/bootstrap/seed-demo";
+import { seedPasswordProblem, seedPasswordResetRequested, DEFAULT_SEED_PASSWORD } from "@/lib/bootstrap/seed-demo";
 import { parseGrantArgs } from "../scripts/credits-grant";
 
 describe("structured logs never carry secrets (blocker 10)", () => {
@@ -36,6 +36,15 @@ describe("seed password in production (blocker 10)", () => {
     expect(seedPasswordProblem("short", "production")).toMatch(/12 characters/);
     expect(seedPasswordProblem("a-long-unique-passphrase", "production")).toBeNull();
     expect(seedPasswordProblem(undefined, "development")).toBeNull();
+  });
+
+  it("resets an existing seeded password only when asked to, explicitly", () => {
+    expect(seedPasswordResetRequested("true")).toBe(true);
+    expect(seedPasswordResetRequested(undefined)).toBe(false);
+    expect(seedPasswordResetRequested("")).toBe(false);
+    expect(seedPasswordResetRequested("1")).toBe(false);
+    expect(seedPasswordResetRequested("yes")).toBe(false);
+    expect(seedPasswordResetRequested("TRUE")).toBe(false);
   });
 });
 
