@@ -1,26 +1,36 @@
 import type { Metadata } from "next";
 import { PageHeader, Card } from "@/components/ui";
+import { requireWorkspaceServer } from "@/lib/workspace";
+import { getBillingSelection } from "@/lib/billing/selection";
 import { PlanBilling } from "./plan-billing";
 
 export const metadata: Metadata = { title: "Plan & billing" };
 
 /**
- * The price book, with the annual option and its two-month saving.
+ * The price book, the annual option and its two-month saving, plus the choice
+ * this workspace has recorded.
  *
- * There is no checkout yet: no payment provider is configured, so this page
- * quotes prices and says plainly that nothing can be charged. It exists now so
- * the annual arithmetic is one tested module instead of copy that drifts.
+ * There is no checkout yet: no payment provider is configured, so the page
+ * quotes prices and says plainly that nothing is charged. Storing the choice
+ * now means the checkout replaces one value instead of inventing one.
  */
-export default function BillingPage() {
+export default async function BillingPage() {
+  const ctx = await requireWorkspaceServer();
+  const selection = await getBillingSelection(ctx.workspace.id);
+
   return (
     <>
       <PageHeader
         title="Plan & billing"
-        description="What Banyan costs, monthly or annually. Annual billing charges ten months for a year."
+        description="What Banyan costs, monthly or annually, and the plan this workspace has chosen."
       />
 
       <Card>
-        <PlanBilling />
+        <PlanBilling
+          initialPlan={selection?.plan ?? null}
+          initialInterval={selection?.interval ?? "monthly"}
+          selectedAt={selection?.selectedAt ?? null}
+        />
       </Card>
 
       <Card className="mt-6">
@@ -28,7 +38,7 @@ export default function BillingPage() {
         <ul className="space-y-2 text-sm text-charcoal-soft">
           <li>
             <span className="text-charcoal">Checkout.</span> No payment provider is connected, so no card is collected and
-            no plan can be bought or changed from this page.
+            the saved choice does not start a subscription or an invoice.
           </li>
           <li>
             <span className="text-charcoal">Monthly credit grants.</span> The ledger still grants 50 credits once per

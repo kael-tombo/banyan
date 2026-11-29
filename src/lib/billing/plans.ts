@@ -102,6 +102,23 @@ export function planById(id: string): Plan | undefined {
   return PLANS.find((plan) => plan.id === id);
 }
 
+const PLAN_IDS = PLANS.map((plan) => plan.id);
+
+export function isPlanId(value: unknown): value is PlanId {
+  return typeof value === "string" && (PLAN_IDS as string[]).includes(value);
+}
+
+export function isBillingInterval(value: unknown): value is BillingInterval {
+  return value === "monthly" || value === "annual";
+}
+
+/** What a selection reads as in the UI: "Starter · $290/year, two months free". */
+export function describeSelection(plan: Plan, interval: BillingInterval): string {
+  const price = formatUsd(priceCents(plan, interval));
+  const period = interval === "annual" ? "/year, two months free" : "/month";
+  return `${plan.name} · ${price}${period}`;
+}
+
 /** "$29", "$24.17" — whole dollars lose the decimals. */
 export function formatUsd(cents: number): string {
   const sign = cents < 0 ? "-" : "";
