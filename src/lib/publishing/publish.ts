@@ -5,6 +5,7 @@ import { isExportableContent } from "@/lib/state-machines";
 import { providerFor, credentialsFromConnection, EXPORT_MODE_MESSAGE } from "@/lib/distribution/providers";
 import { shouldRetryPublication, nextRetryDelayMs } from "@/lib/publishing/retry";
 import { recordActivity } from "@/lib/activity";
+import { markStage } from "@/lib/onboarding/progress";
 import { randomSlug } from "@/lib/crypto";
 import { claimDecision } from "@/lib/publishing/claim";
 import { enqueuePublicationAttempt } from "@/lib/queue/jobs";
@@ -75,6 +76,8 @@ async function attemptPublicationInner(input: {
         summary: `"${item.title}" was published by SocialFlow.ai after Banyan stopped waiting; recorded, not posted again.`,
         meta: { contentItemId: item.id },
       });
+      // Onboarding's final milestone is a confirmed publication, however it was delivered.
+      await markStage(input.workspaceId, "activation", "done").catch(() => {});
       return { ok: true, status: "published", message: prior.reason, publicationId: prior.adoptPublished.publicationId };
     }
     return { ok: false, status: "blocked", message: prior.reason };
@@ -257,6 +260,7 @@ async function executePublicationInner(publicationId: string): Promise<{ ok: boo
     summary: `Published "${item.title}" via ${publication.connection.adapter}${result.externalId ? ` (provider id ${result.externalId})` : ""}.`,
     meta: { contentItemId: item.id, externalId: result.externalId },
   });
+  await markStage(item.workspaceId, "activation", "done").catch(() => {});
   return { ok: true, status: "published", message: "Published and confirmed by the provider." };
 }
 
@@ -309,6 +313,7 @@ async function recordManualPublicationInner(input: { contentItemId: string; work
   }
   await prisma.contentItem.update({ where: { id: item.id }, data: { status: "published", publishedAt: new Date() } });
   await recordActivity({ workspaceId: input.workspaceId, type: "publication_success", summary: `Manual publication recorded for "${item.title}" at ${validated.host} (user-confirmed).`, meta: { contentItemId: item.id, manual: true } });
+  await markStage(input.workspaceId, "activation", "done").catch(() => {});
   return { ok: true, message: "Manual publication recorded." };
 }
 

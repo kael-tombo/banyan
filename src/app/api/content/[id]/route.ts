@@ -110,15 +110,34 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     data.videoExtras = JSON.stringify(merged);
   }
 
+  // One draft per agent task is a database guarantee (partial unique index on
+  // (workspaceId, sourceRef) for 'task:%'). Refuse the conflict before any write
+  // so the item is never left half-updated, and catch the race as a plain 409.
+  if (typeof data.sourceRef === "string" && data.sourceRef.startsWith("task:")) {
+    const clash = await prisma.contentItem.findFirst({
+      where: { workspaceId: ctx.workspace.id, sourceRef: data.sourceRef, id: { not: item.id } },
+      select: { id: true },
+    });
+    if (clash) return apiError("Another item already carries this task reference; each task has exactly one draft.", 409);
+  }
+
   if (restartFlow) {
     data.status = "draft"; // editing approved content sends it back to draft by rule
     await prisma.contentItem.update({ where: { id: item.id }, data: { status: "draft" } });
   }
 
-  const updated = await prisma.contentItem.update({
-    where: { id: item.id },
-    data: data as { title?: string; body?: string; sourceRef?: string | null },
-  });
+  let updated;
+  try {
+    updated = await prisma.contentItem.update({
+      where: { id: item.id },
+      data: data as { title?: string; body?: string; sourceRef?: string | null },
+    });
+  } catch (err) {
+    if ((err as { code?: string }).code === "P2002") {
+      return apiError("Another item already carries this task reference; each task has exactly one draft.", 409);
+    }
+    throw err;
+  }
 
   // Preserved revision history: every manual edit stored.
   await prisma.contentRevision.create({
