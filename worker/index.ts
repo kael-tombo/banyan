@@ -20,9 +20,21 @@ const intervalMs = Number(process.env.WORKER_INTERVAL_MS || 60_000);
 async function runQueueWorker(): Promise<void> {
   const { Worker } = await import("bullmq");
   const { redisConnectionOptions } = await import("@/lib/queue/redis");
-  const { QUEUE_NAME, JOB, jobPayload, getQueue } = await import("@/lib/queue/jobs");
+  const { QUEUE_NAME, JOB, jobPayload, getQueue, maintenanceJobOptions } = await import("@/lib/queue/jobs");
   const { executePublication } = await import("@/lib/publishing/publish");
   const { runMaintenanceSweep } = await import("@/lib/maintenance");
+  const { waitForDatabase, withTransientDbRetry } = await import("@/lib/runtime/db-readiness");
+
+  // Compose waits for the database's healthcheck, but pg_isready answers while
+  // Postgres is still replaying WAL. The first sweep used to fire in that window
+  // and be dead-lettered; wait for a real query before consuming any work.
+  const readiness = await waitForDatabase({
+    timeoutMs: Number(process.env.WORKER_DB_WAIT_MS || 120_000),
+    onWait: ({ attempt, nextDelayMs }) => log("info", "worker.waiting-for-database", { attempt, nextDelayMs }),
+  });
+  if (readiness.attempts > 1) {
+    log("info", "worker.database-ready", { attempts: readiness.attempts, waitedMs: readiness.waitedMs });
+  }
 
   const worker = new Worker(
     QUEUE_NAME,
@@ -33,7 +45,13 @@ async function runQueueWorker(): Promise<void> {
           return executePublication(publicationId);
         }
         case JOB.maintenanceSweep:
-          return runMaintenanceSweep();
+          // A sweep can still land in a Postgres restart mid-run. Retrying here
+          // keeps the occurrence instead of dead-lettering it.
+          return withTransientDbRetry(() => runMaintenanceSweep(), {
+            attempts: 4,
+            onRetry: ({ attempt, error, nextDelayMs }) =>
+              log("info", "maintenance.sweep.retry", { attempt, error, nextDelayMs }),
+          });
         case JOB.productAnalyze: {
           const { analysisId } = jobPayload[JOB.productAnalyze].parse(job.data);
           const { runAnalysis } = await import("@/lib/product/analysis-runner");
@@ -72,7 +90,7 @@ async function runQueueWorker(): Promise<void> {
   // The sweep runs on a schedule owned by Redis, so several worker replicas
   // still produce one sweep per interval.
   const queue = await getQueue();
-  await queue.upsertJobScheduler("maintenance-sweep", { every: intervalMs }, { name: JOB.maintenanceSweep, data: {} });
+  await queue.upsertJobScheduler("maintenance-sweep", { every: intervalMs }, { name: JOB.maintenanceSweep, data: {}, opts: maintenanceJobOptions });
 
   log("info", "worker.started", { mode: "queue", queue: QUEUE_NAME, sweepEveryMs: intervalMs });
 
