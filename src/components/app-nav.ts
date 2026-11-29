@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BarChart3, BookOpen, Coins, Bot, CalendarDays, CheckCircle2, ClipboardList, Compass, FlaskConical,
-  LayoutDashboard, LayoutGrid, Lightbulb, LineChart, Link2, Megaphone, Package, PenLine, Receipt, RefreshCw,
+  LayoutDashboard, LayoutGrid, Lightbulb, LineChart, Link2, Megaphone, Package, PenLine, Receipt, CreditCard, RefreshCw,
   ScanSearch, Settings, Share2, ShieldCheck, Target, Users2,
 } from "lucide-react";
 
@@ -73,6 +73,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/app/autonomy", label: "Autonomy", icon: ShieldCheck, keywords: "autopilot policy supervised rules mandate auto approve schedule" },
       { href: "/app/usage", label: "Model usage", icon: Receipt, keywords: "cost tokens billing" },
       { href: "/app/credits", label: "Credits", icon: Coins, keywords: "balance billing ledger spend" },
+      { href: "/app/billing", label: "Plan & billing", icon: CreditCard, keywords: "pricing plan annual monthly invoice subscription" },
     ],
   },
 ];
