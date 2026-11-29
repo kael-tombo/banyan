@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Check, ChevronsUpDown, Plus, Search } from "lucide-react";
+import { productSwitchPath } from "@/lib/navigation/product-switch";
 
 export type SwitcherProduct = { id: string; name: string; productType: string; organization: string };
 
@@ -32,6 +33,7 @@ export function ProductSwitcher({
   className?: string;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
@@ -41,6 +43,7 @@ export function ProductSwitcher({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -72,7 +75,9 @@ export function ProductSwitcher({
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Could not switch product.");
       setOpen(false);
       setNotice(`Now working in ${p.name}`);
-      router.push("/app");
+      // Keep the founder in the same section when it is product-scoped; record
+      // pages belong to the old workspace, so those fall back to /app.
+      router.push(productSwitchPath(pathname));
       router.refresh();
     } catch (err) {
       setError((err as Error).message);
@@ -102,9 +107,35 @@ export function ProductSwitcher({
     }
   }
 
+  /** Roving focus inside the listbox: Arrow keys, Home and End. */
+  function onListKeyDown(e: React.KeyboardEvent) {
+    if (!open) return;
+    const options = Array.from(root.current?.querySelectorAll<HTMLButtonElement>("[data-product-option]") ?? []);
+    if (options.length === 0) return;
+    const current = options.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      options[(current + 1 + options.length) % options.length]?.focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      options[(current <= 0 ? options.length : current) - 1]?.focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      options[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      options[options.length - 1]?.focus();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      trigger.current?.focus();
+    }
+  }
+
   return (
-    <div ref={root} className={`relative ${className}`}>
+    <div ref={root} className={`relative ${className}`} onKeyDown={onListKeyDown}>
       <button
+        ref={trigger}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
@@ -150,9 +181,14 @@ export function ProductSwitcher({
                   {orgs.length > 1 && <p className="px-2 pb-0.5 pt-1.5 text-[11px] font-medium text-muted">{org}</p>}
                   <ul role="presentation">
                     {inOrg.map((p) => (
-                      <li key={p.id} role="option" aria-selected={p.id === activeId}>
+                      <li key={p.id} role="presentation">
                         <button
                           type="button"
+                          data-product-option
+                          tabIndex={-1}
+                          role="option"
+                          aria-selected={p.id === activeId}
+                          aria-label={`${p.name}${p.id === activeId ? " (active product)" : ""}`}
                           disabled={busy}
                           onClick={() => switchTo(p)}
                           className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-canvas disabled:opacity-60"

@@ -5,6 +5,8 @@ import { PenLine, Plus } from "lucide-react";
 import { ContentSearch } from "./search";
 import Link from "next/link";
 
+export const metadata = { title: "Content library" };
+
 export default async function ContentPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; channel?: string; campaignId?: string }> }) {
   const { q, status, channel, campaignId } = await searchParams;
   const ctx = await requireWorkspaceServer();

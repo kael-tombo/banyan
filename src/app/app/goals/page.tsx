@@ -5,6 +5,8 @@ import { Badge, Card, EmptyState, PageHeader, StatusBadge, LinkButton } from "@/
 import { Target } from "lucide-react";
 import NewGoalForm from "./new-goal-form";
 
+export const metadata = { title: "Goals" };
+
 export const dynamic = "force-dynamic";
 
 const GOAL_STATUS_VARIANTS: Record<string, "forest" | "moss" | "clay" | "warm" | "charcoal"> = {

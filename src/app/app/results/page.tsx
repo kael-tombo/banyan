@@ -170,7 +170,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
                 key={d}
                 href={`/app/results?days=${d}`}
                 aria-current={d === days ? "page" : undefined}
-                className={`rounded-[2px] px-2.5 py-1 text-sm ${d === days ? "bg-forest-deep text-ivory font-medium" : "text-charcoal-soft hover:text-forest"}`}
+                className={`rounded-md px-2.5 py-1 text-sm ${d === days ? "bg-forest-deep text-ivory font-medium" : "text-charcoal-soft hover:text-forest"}`}
               >
                 {d}d
               </Link>
