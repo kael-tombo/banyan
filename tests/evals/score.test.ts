@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { EVAL_PRODUCTS } from "./products";
-import { hookOf, hookOverlap, scoreDraft } from "./score";
+import { EVAL_PRODUCTS } from "../../scripts/evals/products";
+import { hookOf, hookOverlap, scoreDraft } from "../../scripts/evals/score";
 
 const ledgerline = EVAL_PRODUCTS.find((p) => p.id === "ledgerline")!;
 

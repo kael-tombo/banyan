@@ -16,8 +16,10 @@ import { z } from "zod";
 import { getAIProvider, extractJSON, type AIProvider, type GenResult } from "@/lib/ai/provider";
 import { generateContent } from "@/lib/ai/generate";
 import type { Channel } from "@/lib/formats";
-import { EVAL_PRODUCTS, type EvalProduct } from "../tests/evals/products";
-import { DISTINCT_HOOK_MAX_OVERLAP, hookOverlap, scoreDraft, type DraftResult, type DraftScore } from "../tests/evals/score";
+// Fixtures live under scripts/ because the Docker build excludes tests/ and
+// type-checks this file; importing from tests/ made the image unbuildable.
+import { EVAL_PRODUCTS, type EvalProduct } from "./evals/products";
+import { DISTINCT_HOOK_MAX_OVERLAP, hookOverlap, scoreDraft, type DraftResult, type DraftScore } from "./evals/score";
 
 const FORMATS: { channel: Channel; format: string; label: string }[] = [
   { channel: "x", format: "thread", label: "X thread" },

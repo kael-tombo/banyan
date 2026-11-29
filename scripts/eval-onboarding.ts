@@ -5,7 +5,7 @@
  *
  *   npm run eval:onboarding
  *
- * Pages come from tests/evals/pages.ts (no network). Each step runs exactly as
+ * Pages come from scripts/evals/pages.ts (no network). Each step runs exactly as
  * the app runs it, including its retry and its fallback, so the report shows
  * how often a founder would get the model's work versus the fallback, and why.
  */
@@ -17,8 +17,8 @@ import { generateStrategy, type ChannelCapability, type StrategyOutcome } from "
 import { profileFacts } from "@/lib/strategy/facts";
 import { findClaims } from "@/lib/content/claims";
 import type { Channel } from "@/lib/formats";
-import { EVAL_PRODUCTS, type EvalProduct } from "../tests/evals/products";
-import { aboutPage, INJECTION_PRODUCT, landingPage } from "../tests/evals/pages";
+import { EVAL_PRODUCTS, type EvalProduct } from "./evals/products";
+import { aboutPage, INJECTION_PRODUCT, landingPage } from "./evals/pages";
 
 type Meter = { calls: number; tokensIn: number; tokensOut: number; costUsd: number; ms: number; invalid: number };
 const meter = (): Meter => ({ calls: 0, tokensIn: 0, tokensOut: 0, costUsd: 0, ms: 0, invalid: 0 });
