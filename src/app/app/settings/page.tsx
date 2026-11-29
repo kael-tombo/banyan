@@ -32,8 +32,25 @@ export default async function SettingsPage() {
         description="Account, workspace, and operational details. Secrets are never shown here — third-party credentials are stored encrypted and only ever sent from the server."
       />
 
+      {/* The page is long: let people jump to the section they came for. */}
+      <nav aria-label="Settings sections" className="mb-6 flex flex-wrap gap-x-4 gap-y-2 border-b border-bark/10 pb-3 text-[13px]">
+        {[
+          ["#account", "Account"],
+          ["#workspace", "Workspace"],
+          ["#email", "Email"],
+          ["#assistant", "AI assistant"],
+          ["#channels", "Channels"],
+          ["#publishing", "Publishing worker"],
+          ["#legal", "Legal"],
+        ].map(([href, label]) => (
+          <a key={href} href={href} className="text-charcoal-soft underline-offset-4 hover:text-forest hover:underline">
+            {label}
+          </a>
+        ))}
+      </nav>
+
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
+        <Card id="account" className="scroll-mt-20">
           <h2 className="mb-3 font-medium text-charcoal">Account</h2>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between gap-4">
@@ -57,7 +74,7 @@ export default async function SettingsPage() {
           </dl>
         </Card>
 
-        <Card>
+        <Card id="workspace" className="scroll-mt-20">
           <h2 className="mb-3 font-medium text-charcoal">Workspace</h2>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between gap-4">
@@ -89,12 +106,12 @@ export default async function SettingsPage() {
         <SignInMethods hasPassword={Boolean(ctx.user.passwordHash)} accounts={accounts} providers={settingsProviders(accounts.map((a) => a.provider))} />
       </Suspense>
 
-      <Card className="mt-6" id="email">
+      <Card className="mt-6 scroll-mt-20" id="email">
         <h2 className="mb-2 font-medium text-charcoal">Email</h2>
         <EmailPreferences initial={parseEmailPrefs(ctx.user.emailPrefs)} emailConfigured={emailConfigured()} />
       </Card>
 
-      <Card className="mt-6">
+      <Card className="mt-6 scroll-mt-20" id="channels">
         <h2 className="mb-2 font-medium text-charcoal">Selected channels</h2>
         <div className="flex flex-wrap gap-2">
           {channels.length ? (
@@ -109,7 +126,7 @@ export default async function SettingsPage() {
         </div>
       </Card>
 
-      <Card className="mt-6" id="assistant">
+      <Card className="mt-6 scroll-mt-20" id="assistant">
         <h2 className="mb-2 font-medium text-charcoal">Connect an AI assistant (MCP)</h2>
         <AssistantTokens
           mcpUrl={`${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/api/mcp`}
@@ -117,7 +134,7 @@ export default async function SettingsPage() {
         />
       </Card>
 
-      <Card className="mt-6">
+      <Card className="mt-6 scroll-mt-20" id="publishing">
         <h2 className="mb-2 font-medium text-charcoal">Publishing worker</h2>
         <p className="text-sm text-charcoal-soft">
           Scheduled publications are attempted by a worker endpoint,
@@ -129,7 +146,7 @@ export default async function SettingsPage() {
         </p>
       </Card>
 
-      <Card className="mt-6">
+      <Card className="mt-6 scroll-mt-20" id="legal">
         <h2 className="mb-2 font-medium text-charcoal">Legal</h2>
         <p className="text-sm text-charcoal-soft">
           <Link href="/privacy" className="text-forest">Privacy</Link>

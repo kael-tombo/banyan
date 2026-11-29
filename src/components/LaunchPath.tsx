@@ -25,7 +25,7 @@ export function LaunchPath({ steps }: { steps: JourneyStep[] }) {
           <li
             key={s.id}
             aria-current={s.state === "current" ? "step" : undefined}
-            className={`relative flex gap-3 md:flex-col md:gap-0 md:px-3 ${i > 0 ? "md:border-l md:border-bark/[0.08]" : "md:pl-0"} ${
+            className={`relative flex flex-col gap-1.5 md:gap-0 md:px-3 ${i > 0 ? "md:border-l md:border-bark/[0.08]" : "md:pl-0"} ${
               s.state === "current" ? "rounded-xl bg-canvas p-3 md:rounded-none md:bg-transparent md:p-0 md:px-3" : ""
             }`}
           >
@@ -50,7 +50,7 @@ export function LaunchPath({ steps }: { steps: JourneyStep[] }) {
               )}
               <span className="sr-only">{s.state === "done" ? "done" : s.state === "current" ? "current step" : "not started"}</span>
             </div>
-            <div className="min-w-0 flex-1 md:mt-2">
+            <div className="min-w-0 flex-1 pl-8 md:mt-2 md:pl-0">
               <p className={`text-[13px] leading-5 ${s.state === "upcoming" ? "text-muted" : "text-charcoal-soft"}`}>{s.line}</p>
               {s.action && (
                 <Link

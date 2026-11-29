@@ -16,6 +16,8 @@ import {
 } from "@/lib/campaign-pipeline";
 import { CampaignActions, CampaignEditForm } from "./actions";
 
+export const metadata = { title: "Campaign" };
+
 const APPROVED_STATUSES = ["approved", "scheduled", "publishing", "published"];
 const SCHEDULED_STATUSES = ["scheduled", "publishing", "published"];
 

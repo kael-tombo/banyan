@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Card, Textarea } from "@/components/ui";
 import { BanyanMark } from "@/components/BanyanMark";
-import { SendHorizonal, MessageCircle } from "lucide-react";
+import Link from "next/link";
+import { SendHorizonal, MessageCircle, Check, X } from "lucide-react";
 
 /**
  * Command center chat — the conversation with the workspace's growth agent.
@@ -24,7 +25,29 @@ export type ChatMessageDTO = {
   createdAt: string;
 };
 
+export type ChatProposalDTO = {
+  id: string;
+  kind: string;
+  title: string;
+  summary: string;
+  payload: string;
+  acceptedRef: string | null;
+  createdAt: string;
+};
+
 const MAX_LEN = 2000;
+
+/** What a proposal would create, shown before the founder decides. */
+function proposalPreview(p: ChatProposalDTO): string {
+  try {
+    const payload = JSON.parse(p.payload) as { body?: unknown; rationale?: unknown };
+    const text = typeof payload.body === "string" ? payload.body : typeof payload.rationale === "string" ? payload.rationale : null;
+    if (text) return text;
+  } catch {
+    /* fall through to the summary */
+  }
+  return p.summary;
+}
 
 const SUGGESTIONS = [
   "What should I focus on this week?",
@@ -34,10 +57,21 @@ const SUGGESTIONS = [
 ];
 
 /** `compact` fits a side column: shorter log, suggestions as a list, no key hints. */
-export default function CommandChat({ initialMessages, compact = false }: { initialMessages: ChatMessageDTO[]; compact?: boolean }) {
+export default function CommandChat({
+  initialMessages,
+  initialProposals = [],
+  compact = false,
+}: {
+  initialMessages: ChatMessageDTO[];
+  initialProposals?: ChatProposalDTO[];
+  compact?: boolean;
+}) {
   const [messages, setMessages] = useState<ChatMessageDTO[]>(initialMessages);
+  const [proposals, setProposals] = useState<ChatProposalDTO[]>(initialProposals);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deciding, setDeciding] = useState<string | null>(null);
+  const [decision, setDecision] = useState<{ text: string; href: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -68,7 +102,12 @@ export default function CommandChat({ initialMessages, compact = false }: { init
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ content }),
       });
-      const body = (await res.json()) as { userMessage?: ChatMessageDTO; assistantMessage?: ChatMessageDTO; error?: string };
+      const body = (await res.json()) as {
+        userMessage?: ChatMessageDTO;
+        assistantMessage?: ChatMessageDTO;
+        proposals?: ChatProposalDTO[];
+        error?: string;
+      };
       if (!res.ok || !body.assistantMessage) {
         setError(body.error ?? "The message could not be answered — nothing ran in the background.");
         // Drop the optimistic bubble; the record was not returned by the server.
@@ -82,12 +121,41 @@ export default function CommandChat({ initialMessages, compact = false }: { init
         next.push(body.assistantMessage!);
         return next;
       });
+      if (body.proposals) setProposals(body.proposals);
     } catch {
       setError("Network error — the message was not sent. Nothing ran in the background.");
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setInput(content);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function decide(id: string, action: "accept" | "dismiss") {
+    if (deciding) return;
+    setDeciding(id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/chat/proposals/${id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const body = (await res.json()) as { acceptedRef?: string | null; href?: string | null; error?: string };
+      if (!res.ok) {
+        setError(body.error ?? "The decision could not be saved.");
+        return;
+      }
+      setProposals((prev) => prev.filter((p) => p.id !== id));
+      setDecision(
+        action === "accept"
+          ? { text: "Accepted — saved for you to review.", href: body.href ?? "/app/approvals" }
+          : { text: "Dismissed. Nothing was created.", href: "" }
+      );
+    } catch {
+      setError("Network error — the decision was not saved.");
+    } finally {
+      setDeciding(null);
     }
   }
 
@@ -166,6 +234,40 @@ export default function CommandChat({ initialMessages, compact = false }: { init
           </>
         )}
       </div>
+
+      {proposals.length > 0 && (
+        <div className="mt-3 space-y-2" aria-label="Banyan's proposals waiting for you">
+          <p className="text-xs text-muted">Proposed by Banyan · nothing happens until you decide</p>
+          {proposals.map((p) => (
+            <div key={p.id} className="rounded-lg border border-bark/15 bg-ivory/60 p-3">
+              <p className="text-[13px] font-medium text-charcoal">{p.title}</p>
+              <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[13px] leading-5 text-charcoal-soft">
+                {proposalPreview(p)}
+              </p>
+              <div className="mt-2 flex items-center gap-2">
+                <Button size="sm" onClick={() => void decide(p.id, "accept")} disabled={deciding === p.id}>
+                  <Check size={14} aria-hidden="true" /> {deciding === p.id ? "Saving…" : "Accept"}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => void decide(p.id, "dismiss")} disabled={deciding === p.id}>
+                  <X size={14} aria-hidden="true" /> Dismiss
+                </Button>
+                <span className="ml-auto text-[11px] uppercase tracking-wide text-muted">{p.kind}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {decision && (
+        <p className="mt-2 rounded-lg bg-forest-deep/[0.06] px-3 py-2 text-[13px] text-charcoal">
+          {decision.text}{" "}
+          {decision.href && (
+            <Link href={decision.href} className="underline hover:text-forest-deep">
+              Open
+            </Link>
+          )}
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="mt-2 rounded-lg bg-clay/[0.06] px-3 py-2 text-[13px] text-clay">

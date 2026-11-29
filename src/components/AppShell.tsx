@@ -2,7 +2,7 @@
 
 import { ProductSwitcher, type SwitcherProduct } from "@/components/ProductSwitcher";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BanyanMark } from "@/components/BanyanMark";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -53,6 +53,21 @@ function isActiveRoute(pathname: string, href: string): boolean {
 
 function ClayDot() {
   return <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-clay" aria-hidden="true" />;
+}
+
+/** A collapsed group shows one dot; a decision outranks a problem. */
+function groupAttention(
+  group: (typeof NAV_GROUPS)[number],
+  attention: Attention,
+): "decision" | "problem" | null {
+  let problem = false;
+  for (const item of group.items) {
+    const count = attentionFor(item.href, attention);
+    if (!count) continue;
+    if (count.tone === "decision") return "decision";
+    problem = true;
+  }
+  return problem ? "problem" : null;
 }
 
 /** The signature: a fig dot appears only where something waits on a human. */
@@ -124,6 +139,8 @@ export function AppShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [groupOverrides, setGroupOverrides] = useState<Record<string, boolean>>({});
+  const mainRef = useRef<HTMLElement>(null);
+  const lastPathname = useRef(pathname);
   // Show the shortcut the viewer's keyboard actually has.
   const [shortcut, setShortcut] = useState("Ctrl K");
   useEffect(() => {
@@ -150,6 +167,14 @@ export function AppShell({
 
   // Collapse the mobile drawer whenever navigation happens.
   useEffect(() => setMenuOpen(false), [pathname]);
+
+  // A client-side navigation leaves focus on the link that was clicked. Move
+  // focus to the new page so keyboard and screen-reader users start at the top.
+  useEffect(() => {
+    if (lastPathname.current === pathname) return;
+    lastPathname.current = pathname;
+    mainRef.current?.focus();
+  }, [pathname]);
 
   // While the drawer is open: lock the page, close on Escape, restore focus.
   useEffect(() => {
@@ -214,7 +239,7 @@ export function AppShell({
         <nav className="app-light-scroll mt-1 min-h-0 flex-1 overflow-y-auto pr-1" aria-label="Sections">
           {NAV_GROUPS.map((group) => {
             const open = isGroupOpen(group);
-            const groupHasAttention = group.items.some((i) => attentionFor(i.href, attention));
+            const groupAttentionTone = groupAttention(group, attention);
             return (
               <div key={group.label} className="mt-4">
                 <button
@@ -224,7 +249,8 @@ export function AppShell({
                   className="mb-1 flex h-6 w-full items-center gap-2 rounded-md px-2 text-xs font-medium text-muted transition-colors hover:text-charcoal-soft"
                 >
                   {group.label}
-                  {groupHasAttention && !open && <FigDot />}
+                  {!open && groupAttentionTone === "decision" && <FigDot />}
+                  {!open && groupAttentionTone === "problem" && <ClayDot />}
                   <ChevronDown
                     size={14}
                     className={`ml-auto transition-transform duration-150 ${open ? "" : "-rotate-90"}`}
@@ -291,6 +317,11 @@ export function AppShell({
               <BanyanMark size={24} />
             </Link>
 
+            {/* The sticky bar says which page you are on once the breadcrumb is hidden. */}
+            <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-charcoal md:hidden">
+              {active?.label ?? "Dashboard"}
+            </span>
+
             <nav aria-label="Breadcrumb" className="hidden items-center gap-2 text-[13px] md:flex">
               <span className="text-muted">{active?.group ?? "Workspace"}</span>
               <ChevronRight size={14} className="text-muted" aria-hidden="true" />
@@ -298,6 +329,17 @@ export function AppShell({
             </nav>
 
             <div className="ml-auto flex items-center gap-2">
+              {/* Phones: the one signal that matters stays visible in the header. */}
+              {attention.approvals > 0 && (
+                <Link
+                  href="/app/approvals"
+                  aria-label={`${attention.approvals} waiting on you`}
+                  className="flex h-9 items-center gap-1.5 rounded-lg border border-fig/30 bg-fig/[0.06] px-2 text-[13px] text-charcoal sm:hidden"
+                >
+                  <FigDot />
+                  <span className="num font-medium">{attention.approvals}</span>
+                </Link>
+              )}
               {credits !== null && (
                 <Link
                   href="/app/credits"
@@ -321,7 +363,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => setPaletteOpen(true)}
-                className="hidden h-8 w-64 items-center gap-2 rounded-lg border border-bark/12 bg-canvas px-2.5 text-left text-[13px] text-muted transition-colors hover:border-bark/25 sm:flex"
+                className="hidden h-8 w-48 items-center gap-2 rounded-lg border border-bark/12 bg-canvas px-2.5 text-left text-[13px] text-muted transition-colors hover:border-bark/25 sm:flex lg:w-64"
                 aria-label="Open command palette"
               >
                 <Search size={16} className="shrink-0" aria-hidden="true" />
@@ -363,7 +405,12 @@ export function AppShell({
           </div>
         )}
 
-        <main id="main" className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
+        <main
+          id="main"
+          ref={mainRef}
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1440px] px-4 py-8 focus:outline-none sm:px-6 lg:px-8"
+        >
           {children}
         </main>
       </div>
@@ -405,22 +452,42 @@ export function AppShell({
             <ProductSwitcher activeId={workspace.id} activeLabel={product || workspace.name} detail={switcherDetail} products={products} canCreate={canCreateProduct} className="mt-4" />
 
             <nav className="mt-2 flex flex-col" aria-label="Sections">
-              {NAV_GROUPS.map((group) => (
-                <div key={group.label} className="mt-4">
-                  <p className="mb-1 flex h-6 items-center px-2 text-xs font-medium text-muted">{group.label}</p>
-                  <div className="flex flex-col gap-0.5">
-                    {group.items.map((item) => (
-                      <NavRow
-                        key={item.href}
-                        item={item}
-                        pathname={pathname}
-                        attention={attention}
-                        onNavigate={() => setMenuOpen(false)}
+              {NAV_GROUPS.map((group) => {
+                const open = isGroupOpen(group);
+                const groupAttentionTone = groupAttention(group, attention);
+                return (
+                  <div key={group.label} className="mt-4">
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(group)}
+                      aria-expanded={open}
+                      className="mb-1 flex h-7 w-full items-center gap-2 rounded-md px-2 text-xs font-medium text-muted transition-colors hover:text-charcoal-soft"
+                    >
+                      {group.label}
+                      {!open && groupAttentionTone === "decision" && <FigDot />}
+                  {!open && groupAttentionTone === "problem" && <ClayDot />}
+                      <ChevronDown
+                        size={14}
+                        className={`ml-auto transition-transform duration-150 ${open ? "" : "-rotate-90"}`}
+                        aria-hidden="true"
                       />
-                    ))}
+                    </button>
+                    {open && (
+                      <div className="flex flex-col gap-0.5">
+                        {group.items.map((item) => (
+                          <NavRow
+                            key={item.href}
+                            item={item}
+                            pathname={pathname}
+                            attention={attention}
+                            onNavigate={() => setMenuOpen(false)}
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </nav>
 
             <div className="mt-6 flex flex-col gap-0.5 border-t border-bark/10 pt-2">

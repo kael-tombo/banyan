@@ -17,6 +17,7 @@ import {
 import { AlertTriangle, ArrowRight, Check, FlaskConical, LineChart, RefreshCw } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Command center" };
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -132,6 +133,7 @@ export default async function DashboardPage() {
     awaitingGateCount,
     proposedStrategy,
     chatMessagesRaw,
+    chatProposalsRaw,
   ] = await Promise.all([
     prisma.productProfile.findUnique({ where: { workspaceId: wid } }),
     prisma.goal.findMany({ where: { workspaceId: wid, status: { in: ["planning", "awaiting_approval", "active", "paused"] } }, orderBy: { updatedAt: "desc" }, take: 3 }),
@@ -158,6 +160,8 @@ export default async function DashboardPage() {
     prisma.strategy.findFirst({ where: { workspaceId: wid, status: "proposed" }, orderBy: { version: "desc" }, select: { id: true, version: true, method: true } }),
     // Command center chat — last 30 turns of the persisted conversation.
     prisma.chatMessage.findMany({ where: { workspaceId: wid }, orderBy: { createdAt: "desc" }, take: 30 }),
+    // Chat proposals wait for a person: nothing is created until one is accepted.
+    prisma.chatProposal.findMany({ where: { workspaceId: wid, status: "open" }, orderBy: { createdAt: "desc" }, take: 5 }),
   ]);
 
   const activeGoal = goals.find((g) => g.status === "active") ?? goals[0] ?? null;
@@ -168,6 +172,15 @@ export default async function DashboardPage() {
     modelLabel: m.modelLabel,
     isFallback: m.isFallback,
     createdAt: m.createdAt.toISOString(),
+  }));
+  const chatProposals = chatProposalsRaw.map((p) => ({
+    id: p.id,
+    kind: p.kind,
+    title: p.title,
+    summary: p.summary,
+    payload: p.payload,
+    acceptedRef: p.acceptedRef,
+    createdAt: p.createdAt.toISOString(),
   }));
   const goalTasks = activeGoal
     ? await prisma.agentTask.findMany({ where: { goalId: activeGoal.id }, orderBy: { createdAt: "asc" } })
@@ -590,7 +603,7 @@ export default async function DashboardPage() {
         </Card>
 
         <div className="lg:col-span-4">
-          <CommandChat initialMessages={chatMessages} compact />
+          <CommandChat initialMessages={chatMessages} initialProposals={chatProposals} compact />
         </div>
       </div>
 

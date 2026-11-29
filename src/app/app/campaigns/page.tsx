@@ -5,6 +5,8 @@ import { LinkButton, PageHeader, EmptyState, StatusBadge, Badge } from "@/compon
 import { Megaphone, Plus } from "lucide-react";
 import { CampaignFilters } from "./filters";
 
+export const metadata = { title: "Campaigns" };
+
 export default async function CampaignsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   const { status, q } = await searchParams;
   const ctx = await requireWorkspaceServer();

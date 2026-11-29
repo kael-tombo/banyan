@@ -3,6 +3,8 @@ import { requireWorkspaceServer } from "@/lib/workspace";
 import { PageHeader } from "@/components/ui";
 import { AudienceManager } from "./manager";
 
+export const metadata = { title: "Audience" };
+
 export default async function AudiencePage() {
   const ctx = await requireWorkspaceServer();
   const insights = await prisma.audienceInsight.findMany({

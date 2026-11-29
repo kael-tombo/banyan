@@ -18,6 +18,8 @@ import { creditsUsedBy } from "@/lib/credits/service";
 import { goalDraftPrefix } from "@/lib/credits/draft-charge";
 import { canControlWorkflow } from "@/lib/permissions";
 
+export const metadata = { title: "Goal" };
+
 export const dynamic = "force-dynamic";
 
 export default async function GoalDetailPage({ params }: { params: Promise<{ id: string }> }) {
