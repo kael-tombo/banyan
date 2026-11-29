@@ -156,7 +156,10 @@ quietly break a documented promise once real runs exist:
    `AGENT_RUNTIME=opencode`, so builds and direct-runtime deployments stay green.
 3. **Run pricing is honest.** `priceRunUsage()` sums known prices only; `recordAgentRun()` writes a non-zero cost
    only when *every* model in the run is priced — otherwise tokens with cost 0 and a structured warning
-   (`agent_run_cost_incomplete`) naming the unpriced models. A partial sum is never presented as a total.
+   (`agent_run_cost_incomplete`) naming the unpriced models. A partial sum is never presented as a total. The same
+   rule covers a self-reporting session tree: a reported total is led only when *every* assistant step priced
+   itself (`costComplete`), and a history truncated at the pagination cap prices from the table rather than
+   understate itself.
 4. **Critic independence is enforced in production.** A critic from the same model family as the writers or
    the strategist is a configuration error when `NODE_ENV=production` and a warning in development
    (`modelTiers` in `src/lib/agents/runtime/roster.ts`, called at boot from `env.ts`). *Amended 2026-11-06: this
