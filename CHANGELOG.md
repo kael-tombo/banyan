@@ -9,6 +9,49 @@ follow [Keep a Changelog](https://keepachangelog.com); commit hashes refer to
 ## [Unreleased]
 
 ### Added
+- **`AGENT_RUNTIME=platform`: the central-brain agent platform as a runtime** (2026-11-28): `src/lib/agents/runtime/platform/client.ts`
+  registers four tools, the `banyan-commander` agent and the `banyan-chat` workflow on the platform, starts one run per chat turn
+  (attended, keyed per turn) and maps the result back. The platform calls Banyan's records and proposal tools through the
+  signed `POST /api/agent-tools` endpoint (HMAC over `timestamp.rawBody`, 5-minute window, scoped by `tenant` = workspace id).
+  Selected only when the URL, project key and signing secret are set; otherwise it degrades to `direct` with a labelled reason.
+  Verified live against a local platform: a real model called `banyan_propose_post`, the proposal appeared open in the command
+  center and accepting it created a `ready_for_review` draft with the founder as actor; a second accept returned the same draft.
+  The local project is `usageClass: internal` on purpose: the OpenCode-hosted gateway is internal-only, so a `customer` project
+  is refused (a production deployment needs a direct provider key).
+- **Planning, research and drafting run on the platform too** (2026-11-28): the platform client now registers the planner,
+  researcher, writer and critic with their tools and one-step workflows, and `runAgentTask` dispatches every task agent to
+  it when `platform` is selected. The run's `correlationId` carries the Banyan task, so `banyan_record_note`,
+  `banyan_channel_rules`, `banyan_propose_draft` and `banyan_flag` act only on that task. A run the platform defers
+  (quota spent, no open route) is cancelled and returned with its reason immediately instead of waiting out the timeout,
+  and is marked stopped so the handler uses its free template instead of another paid call. The research result counts the
+  notes the task actually stored rather than counting an embedded run's proposals, so the platform path no longer reports
+  zero recorded notes.
+- **Chat proposals: the commander can now propose, and only a person can accept** (2026-11-28): chat
+  turns have no `AgentTask`, so their proposals get their own `ChatProposal` row instead of reusing
+  task-bound drafts. `banyan_propose_post` validates a post against the channel, format, length and
+  banned-term rules and stores it inert; `banyan_propose_recommendation` requires at least one
+  recorded citation and an honest confidence (high confidence without a stated limitation is
+  refused). The founder sees each proposal in the command center and accepts or dismisses it.
+  Accepting creates the normal record — a draft in the approval queue with its pre-review flags, or
+  an open recommendation — in one serializable transaction, with the signed-in person as the actor;
+  a second click returns the first click's record, and a dismissed proposal creates nothing. New
+  `ChatProposal` table and migration; the agent still has no approve, publish or schedule tool.
+- **The agents' `banyan_results` read tool is real** (2026-11-28): the roster already granted
+  `banyan_results` to the commander, planner, strategist, critic and analyst, but no implementation
+  or host registration existed, so an allowed tool was invisible to the model. The tool now reads the
+  first-party funnel (tracked visits, signups, onboarding completed), confirmed publications split
+  into provider-confirmed and manually recorded with their live URLs, blocked/failed/waiting counts,
+  tracked-link clicks, recorded campaign metrics (hand-entered vs provider-reported) and experiment
+  conclusions. It is workspace-scoped, re-checks pause/archive like every tool, and is honest by
+  construction: a true zero prints as 0, an experiment completed without a recorded conclusion is
+  labelled unresolved, and anything Banyan does not measure is absent rather than estimated. Six new
+  tests.
+- **Command center chat runs as an agent session (R6, first slice)** (2026-11-08): when the OpenCode runtime is
+  selected and this process can run it, a chat turn is one `commander` agent run — one session per workspace chat
+  kept across turns (the agent keeps what it already read), answering from records through its read tools, one
+  quota unit and one ledger row per turn. A quota-refused, stopped or failed turn serves the records-based
+  template reply with the reason in its label — never a second paid call after a stopped run. Direct deployments
+  and Node < 24 keep today's single grounded call.
 - **Onboarding 360°** (2026-11-07): onboarding reads the founder's site and maps the market around it, then
   starts the first cycle from that context. Full reference, including limits: [docs/ONBOARDING_360.md](docs/ONBOARDING_360.md).
   - **Whole-site read:** up to 5 pages in parallel (home, pricing, about, features, customers), structured
@@ -47,6 +90,31 @@ follow [Keep a Changelog](https://keepachangelog.com); commit hashes refer to
     not refreshed and its threads and signals are shown only during onboarding (TD-20 to TD-25).
 
 ### Fixed
+- **One draft per agent task is now a database guarantee** (2026-11-08): a partial unique index on
+  `ContentItem(workspaceId, sourceRef)` for agent-task refs (migration
+  `20261108150000_content_item_task_source_unique`); the writer tool, the handler's fallback path
+  and the content PATCH route adopt or refuse a duplicate instead of racing a second item into
+  existence. OpenCode's at-least-once recovery could replay a tool call after a crash; the
+  second call changes nothing now, whatever the timing.
+- **Session pointers are back in the run logs** (2026-11-08): log redaction masked every field
+  whose name matched /session/i, so fallback and incident logs showed
+  `"sessionRef":"[redacted]"`; the agent logs now say `runRef`, which is not a secret and is what
+  an operator needs to debug a stopped run.
+- **A partial cost sum no longer poses as a run's price** (2026-11-08): an OpenCode session tree
+  where some models report cost and others don't used to record the partial sum from
+  `reportedCostUsd`; the ledger now takes a reported total only when every assistant step in the
+  tree priced itself, and prices from the table otherwise (ADR-007 honest pricing).
+- **A run family reserves all its quota units at once** (2026-11-08): the writer + critic pair
+  checked only one unit before starting, so a workspace with one slot left could start the writer
+  and have the critic bill one unit past the daily cap; `checkRunQuota(workspaceId, units)` now
+  gates the whole family before the first member runs, refusing otherwise to the template path.
+- **Pricing survives a session longer than one list page** (2026-11-08): the OpenCode runtime
+  summed usage from at most the first 200 messages (ascending); it now pages the full history on
+  the list API's cursor (bounded at 50 pages), with a session past the cap honest about sums that
+  understate it (`costComplete` false — priced from the table, never presented as a total).
+- **The YouTube key never rides in a request URL** (2026-11-08): trend-radar reads send
+  `x-goog-api-key` in a header instead of `key=` in the query string, so a future error path that
+  logs a request URL cannot log the key.
 - **Plain-language intake errors** (2026-11-07): an address with no website behind it said "Blocked: host could
   not be resolved."; it now says the address doesn't point to a website yet and what to try.
 - **Provider blips no longer become template drafts** (2026-11-06): the router retries a

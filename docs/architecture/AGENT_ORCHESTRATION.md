@@ -114,6 +114,7 @@ founder. If the OpenCode runtime throws or is unavailable, the handler falls bac
 | `writer` | subagent | fast | read tools, `banyan_channel_rules`, `banyan_propose_draft` | one channel draft |
 | `critic` | subagent | critic, **different family from the writers and the strategist** | read tools, `banyan_flag` | flags: unsupported claim, off-voice, banned term, risky topic |
 | `analyst` | primary | strong | read tools incl. results, `banyan_propose_recommendation` | a recommendation citing recorded evidence |
+| `commander` | primary | strong | read tools, `banyan_propose_post`, `banyan_propose_recommendation` | the founder's question in the command center, answered from records, plus proposals the founder accepts or dismisses (R6) |
 
 Every agent starts from `{ action: "*", resource: "*", effect: "deny" }` and is allowed only its own tools. Subagent
 depth stays 1 (subagents cannot spawn). `steps` caps each agent's loop. The config is built by a pure function from
@@ -125,7 +126,7 @@ no agent can reach a tool that changes state outside proposals.
 | Kind | Tools | Rule |
 | --- | --- | --- |
 | Read | `banyan_read_context` (approved profile, facts with provenance, learning memory), `banyan_channel_rules` (limits from SocialFlow `get_account_capabilities`, voice, banned terms), `banyan_results` (recorded outcomes only) | Workspace from the closure. Untrusted text comes back fenced and labelled (`src/lib/ai/untrusted.ts`). |
-| Propose | `banyan_propose_plan`, `banyan_propose_draft`, `banyan_propose_strategy`, `banyan_propose_recommendation`, `banyan_record_note`, `banyan_flag` | Writes a proposal row tied to `taskId`, idempotent by a dedupe key (`taskId:channel:n`), status always "waiting for review" (or the policy's decision later, outside the agent). |
+| Propose | `banyan_propose_plan`, `banyan_propose_draft`, `banyan_propose_post`, `banyan_propose_strategy`, `banyan_propose_recommendation`, `banyan_record_note`, `banyan_flag` | Task-bound tools write a proposal tied to `taskId`, idempotent by a dedupe key (`taskId:channel:n`), status always "waiting for review". Chat has no task, so `banyan_propose_post` and `banyan_propose_recommendation` write a `ChatProposal` row (kind draft/recommendation), inert until a person accepts it; acceptance creates the review-queue draft or open recommendation in one serializable transaction, with the person as actor. |
 | Ask | `banyan_ask_founder` | Creates a Banyan question and ends the run as `waiting_input`. The founder's answer is sent into the same session as a new prompt. No OpenCode `ask` permissions in production: nobody is watching a terminal. |
 | Never | publish, schedule, cancel, approve, connect or disconnect accounts, change policy, spend credits, send messages | Not registered at all, so not even visible to a model. |
 
@@ -142,23 +143,28 @@ no agent can reach a tool that changes state outside proposals.
 ### 5. Budget, metering, credits (ADR-007)
 
 - **Daily quota**: one run consumes **one unit** of the same per-workspace `MODEL_MAX_CALLS_PER_DAY` quota as a
-  single-shot call, checked *before* the session starts (`checkRunQuota` in `src/lib/model/router.ts`). Completed runs
-  are recorded in the same `ModelCall` ledger, so the existing count covers them; no second counter exists. When
-  refused, the task degrades to the labeled template path, exactly like an over-quota single-shot call.
+  single-shot call, checked *before* the session starts (`checkRunQuota` in `src/lib/model/router.ts`). A family of
+  runs — the writer and its critic — reserves **all** of its units before the first member starts, so an admitted
+  family can never bill past the cap member by member. Completed runs are recorded in the same `ModelCall` ledger, so
+  the existing count covers them; no second counter exists. When refused, the task degrades to the labeled template
+  path, exactly like an over-quota single-shot call.
 - **Per run**: `steps` per agent (the bound until R4), plus a token budget enforced by a plugin hook on each model
   request; over budget, the run ends `budget_exhausted` and keeps its proposals.
 - **After each run**: `recordAgentRun` writes **one** `ModelCall` row with the session tree's aggregate usage
-  (`sessions.stats`, broken down per model) and Banyan's own price table. A non-zero cost is a true total: when any
+  (the full paged message history, broken down per model) and Banyan's own price table. A non-zero cost is a true
+  total: when any assistant step in the tree failed to report its price, the run prices from the table; when any
   model in the run has no known price, the row records tokens with cost 0 and a structured warning names the
-  unpriced models — prices are never guessed and a partial sum is never presented as a total. The credit hold is
-  settled as for direct calls today.
+  unpriced models — prices are never guessed and a partial or truncated sum is never presented as a total. The
+  credit hold is settled as for direct calls today.
 - **Per cycle** (Level 3 prerequisite): a cycle budget in credits that Banyan checks before starting each task.
 
 ### 6. Durability
 
 Banyan's lease stays the source of truth. The run stores `sessionRef` (replica + session id) on the `TaskRun`. On lease
 expiry, the same replica resumes the session; another replica starts a fresh one. Proposal tools are idempotent, so a
-replayed tool call returns the existing proposal instead of creating a second one.
+replayed tool call returns the existing proposal instead of creating a second one — for drafts this is enforced by
+the database itself: a partial unique index keeps one `ContentItem` per agent-task ref, so a replayed call after a
+crash (OpenCode recovery is at-least-once) adopts or refuses a duplicate whatever the timing.
 
 ### 7. SocialFlow Lite
 
@@ -321,12 +327,43 @@ claim stays "approved execution": each new cycle's strategy still waits for the 
 
 | Step | What | Done when |
 | --- | --- | --- |
-| **R1 · Seam** | `AgentRuntime` interface, `direct` runtime wrapping today's handlers, agent-config builder and tool catalogue as pure, tested modules | No behaviour change; tests pin "no agent can reach a side-effect tool". **Partly done 2026-11-03/04**: `src/lib/agents/runtime/{types,tools,roster,select}.ts`, the ADR-007 governance modules (`src/lib/model/agent-run.ts`, `checkRunQuota`/`recordAgentRun` in the router, validated `AGENT_*` env) and their tests; the `direct` runtime adapter is next |
+| **R1 · Seam** | `AgentRuntime` interface, `direct` runtime wrapping today's handlers, agent-config builder and tool catalogue as pure, tested modules | No behaviour change; tests pin "no agent can reach a side-effect tool". **Done in shape 2026-11-03/04/07**: `src/lib/agents/runtime/{types,tools,roster,select}.ts`, the ADR-007 governance modules and their tests; the `direct` adapter as a runtime object was superseded when R2's handlers chose to call the agent path per task type and fall back to the single call, labelled — `resolveRuntimeSelection()` still decides what serves the tasks |
 | **R2 · Worker on Node 24** | Worker image to `node:24-alpine`, pin `@opencode/sdk@2.2.6`, the OpenCode runtime behind `AGENT_RUNTIME=opencode`, first task type: `research` | A research task runs through OpenCode in a throwaway workspace, its notes carry provenance, usage lands in `ModelCall`, killing the worker mid-run duplicates nothing. **Built 2026-11-07; verified with a scripted model (including the kill) and once with a real Go model** |
 | **R3 · Creator team** | `writer` and `critic` agents per draft task (no `creator`: the workflow fans out); critic flags feed the autonomy policy | One draft per channel, critic flags visible on the draft, supervised approval unchanged. **Built 2026-11-07, LinkedIn and X; verified with a scripted model and twice with a real Go model** |
 | **R4 · Ask and budgets** | `banyan_ask_founder` with `waiting_input`, per-run token budgets, per-cycle credit budgets, an incident log | A run that needs an answer pauses and resumes in the same session; an over-budget run stops cleanly. **Built 2026-11-07: clean stops, the incident log, and asking (through the planner agent). Credit budgets built the same day: 1 credit per model-written draft, an optional per-goal budget** |
 | **R5 · Level 3** | Continuous cycles started by Banyan's scheduler inside the cycle budget, with sampling (spot checks, built) and incident review | Several measured cycles in one workspace without a founder prompt, every one inside its budget and policy. **Started 2026-11-07: opt-in continuous cycles with budget, streak limit, incident and spot-check stops; strategy approval still the founder's** |
-| **R6 · Command center** | The founder's chat as an OpenCode session with read and propose tools | Questions about the product, its results and its drafts answered from recorded data |
+| **R6 · Command center** | The founder's chat as an OpenCode session with read and propose tools | Questions about the product, its results and its drafts answered from recorded data. **Started 2026-11-08: each chat turn is one commander agent run (`checkRunQuota`, one ledger row), one session per workspace chat kept across turns, read tools only for now — a stopped or refused turn serves the records-based template reply with the reason, never a second paid call. `banyan_results` landed 2026-11-28 (recorded funnel, confirmed publications, tracked clicks, campaign metrics, experiment conclusions; true zeros and missing data kept distinct) and is now registered in the host for the commander, planner, strategist, critic and analyst. Chat propose tools landed 2026-11-28: a `ChatProposal` table (a chat turn has no task), `banyan_propose_post` and `banyan_propose_recommendation` for the commander, and accept/dismiss in the command center — acceptance creates a review-queue draft or an open recommendation, idempotently, with the person as actor. Plan/strategy proposals from chat still wait on a goal/strategy acceptance decision** |
 
 Order matters: R1 has no dependency on OpenCode, so it can ship before the Node 24 move, and R2 is the first point
 where OpenCode runs in Banyan.
+
+## The central-brain platform runtime (2026-11-28)
+
+`AGENT_RUNTIME=platform` implements the third runtime behind the same seam: Banyan still owns goals, tasks, approvals,
+budgets, credits and publishing, and the central-brain agent platform runs the inner loop of one task.
+
+- `src/lib/agents/runtime/platform/client.ts` registers the commander, planner, researcher, writer and critic agents with
+  their read/propose tools, each with a one-step workflow (`banyan-chat`, `banyan-plan`, `banyan-research`, `banyan-write`,
+  `banyan-review`). `runAgentTask` dispatches every task agent — planning, research, drafting (writer then critic) and the
+  commander chat — to it when the selected runtime is `platform`, and maps the run back into the shape the task code
+  already parses, so the handlers fall back exactly as they do for an embedded run.
+- The run's `correlationId` carries the Banyan task (`{ taskId, channel, format, campaignId }`). The tool endpoint reads it
+  from the signed call, never from the model, so task-bound tools (`banyan_record_note`, `banyan_channel_rules`,
+  `banyan_propose_draft`, `banyan_flag`) cannot act on another task.
+- **Deferral is not waited out.** A platform run can be deferred (every permitted route closed, an allowance spent) without
+  failing. The poller reads `/v1/runs/:id/events` on each tick; on `step.deferred` or `pool.closed` it cancels the run and
+  returns that reason at once. The mapped result is marked stopped, so the handler uses its free template instead of
+  making another paid call with the same exhausted quota.
+- The platform reaches Banyan through `POST /api/agent-tools`, signed with the project's signing secret
+  (`x-cb-signature` = HMAC-SHA256 over `${x-cb-timestamp}.${rawBody}`, 5-minute window). `tenant` is the workspace id and
+  every tool is scoped to it; unknown or refused calls come back as data for the model, never as a 500.
+- Selection requires the URL, project key and signing secret; without them the turn falls back to `direct`, labelled.
+- **Usage class matters.** The platform refuses OpenCode-hosted inference for `customer` work. The local verification ran
+  as `usageClass: internal` with the OpenAI-compatible gateway; a production deployment of this runtime needs a
+  commercial route (a direct provider key) and a `customer` project.
+- Verified 2026-11-28 on a local platform with a real GLM model: one chat turn called `banyan_propose_post` through the
+  signed endpoint, the proposal appeared in the command center, accepting it created a `ready_for_review` draft with the
+  founder as actor, and a second accept was idempotent. The onboarding flow passed on the same process.
+- Not yet verified live: plan, research and draft runs on the platform. The gateway's weekly allowance was exhausted, and
+  the deferral therefore surfaced as an immediate reason rather than a completed task. Unit tests pin the dispatch, the
+  task context and the deferral path; a real model run of those three tasks is still owed.

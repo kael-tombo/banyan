@@ -166,3 +166,24 @@ npm run dev               # sign in: SEED_USER_EMAIL / SEED_USER_PASSWORD
 **Partial**
 - With no `OPENAI_API_KEY`, all three drafts are context-grounded but deterministic. The fallback is labelled and should still be edited for voice before approval; a live model remains the stronger path for nuance.
 - Real publishing remains unverified against live Postiz credentials; a connected channel is required to produce tracked links and measured outcomes.
+
+## Agent `banyan_results` read tool (2026-11-28)
+
+**Done**
+- The roster's `banyan_results` permission is backed by a real tool: recorded funnel, confirmed publications split provider/manual with live URLs, tracked-link clicks, recorded campaign metrics and experiment conclusions. Registered in the OpenCode host for the commander, planner, strategist, critic and analyst.
+- Honesty rules are structural: a true zero prints as `0`, a completed experiment without a recorded conclusion is labelled unresolved, and unmeasured data is absent rather than estimated.
+- Typecheck clean; 20/20 in the affected tool, chat and runtime-tool tests (6 new).
+- Proven against real PostgreSQL 16.15 by a guarded integration test (groupBy equals raw SQL; empty aggregate nulls render as true zeros).
+
+## R6 chat proposals (2026-11-28)
+
+**Done**
+- New `ChatProposal` table (migration `20261128120000_chat_proposals`): chat proposals are no longer task-bound, and a proposal is inert until a person decides.
+- Tools `banyan_propose_post` and `banyan_propose_recommendation`, registered for the commander; drafts reuse the channel/length/banned-term checks, recommendations require a recorded citation.
+- Accept/dismiss API and command-center UI: accepting creates a review-queue draft (with its pre-review flags) or an open recommendation in one serializable transaction; a second click is idempotent, a dismissed proposal creates nothing.
+- Compose passes `AGENT_RUNTIME` and the model tiers into the Node 24 image, so the stack can run the embedded runtime.
+
+**Not started / needs configuration**
+- The running stack is still `AGENT_RUNTIME=direct` and this machine's Node is 22, so the tools are not exercised unless the runtime is set to `opencode` on Node 24 with model tiers.
+- A measured commander run on a live model that calls both propose tools.
+- Plan and strategy proposals from chat (the table is generic; acceptance needs a goal/strategy decision first).
