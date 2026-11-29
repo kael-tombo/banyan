@@ -185,8 +185,8 @@ export function PlanBilling({
 
       <p className="mt-4 text-xs text-charcoal-soft">
         {checkoutConfigured
-          ? "Checkout opens Stripe; Banyan never sees your card details. Cycle allowances and monthly credits are not enforced until billing and credit grants ship."
-          : "Reference price book — no payment provider is connected, so saving a choice charges nothing. Cycle allowances are not enforced until billing and monthly credit grants ship."}
+          ? "Checkout opens Stripe; Banyan never sees your card details. Plan limits are not enforced yet."
+          : "Reference price book — no payment provider is connected, so saving a choice charges nothing. Plan limits are not enforced yet."}
       </p>
     </div>
   );

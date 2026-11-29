@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader, Card } from "@/components/ui";
 import { requireWorkspaceServer } from "@/lib/workspace";
 import { getBillingSelection } from "@/lib/billing/selection";
-import { stripeConfigured, verifyCheckoutSession } from "@/lib/billing/stripe";
+import { stripeConfigured, stripeWebhooksConfigured, verifyCheckoutSession } from "@/lib/billing/stripe";
 import { PlanBilling } from "./plan-billing";
 
 export const metadata: Metadata = { title: "Plan & billing" };
@@ -26,6 +26,7 @@ export default async function BillingPage({
   const ctx = await requireWorkspaceServer();
   const selection = await getBillingSelection(ctx.workspace.id);
   const configured = stripeConfigured();
+  const webhooks = stripeWebhooksConfigured();
   const params = await searchParams;
 
   let receipt: { tone: "ok" | "warn"; text: string } | null = null;
@@ -48,7 +49,9 @@ export default async function BillingPage({
     } else {
       receipt = {
         tone: "ok",
-        text: "Stripe confirmed your payment. It is recorded in Stripe with this workspace as the reference; cycle allowances and monthly credits are still not enforced in Banyan.",
+        text: webhooks
+          ? "Stripe confirmed your payment. Plan credits are granted once per paid invoice by the Stripe webhook; product, seat and channel limits are still not enforced."
+          : "Stripe confirmed your payment. It is recorded in Stripe with this workspace as the reference; plan credits need the Stripe webhook, which is not configured here.",
       };
     }
   }
@@ -93,19 +96,26 @@ export default async function BillingPage({
           )}
           {configured && (
             <li>
-              <span className="text-charcoal">Entitlements.</span> Paying in Stripe does not change plan limits or grant
-              monthly credits here; those stay unenforced until a webhook-backed ledger exists.
+              <span className="text-charcoal">Plan limits.</span> Paying in Stripe does not change product, seat or channel
+              limits; those stay unenforced.
             </li>
           )}
           <li>
             <span className="text-charcoal">Cycles, not credits.</span> Plans are priced in cycles a month. The credits behind
             a cycle are the drafting meter, not a second price.
           </li>
-          <li>
-            <span className="text-charcoal">Monthly credit grants.</span> The ledger still grants 50 credits once per
-            organization. Plan cycle allowances are price-book targets, not enforced grants, so they are not shown as
-            included here.
-          </li>
+          {webhooks ? (
+            <li>
+              <span className="text-charcoal">Monthly credits.</span> A paid invoice grants that plan&apos;s cycle
+              allowance once per billing period. The ledger&apos;s one-time 50-credit starter grant is unchanged.
+            </li>
+          ) : (
+            <li>
+              <span className="text-charcoal">Monthly credit grants.</span> The ledger still grants 50 credits once per
+              organization; no webhook secret is set, so a paid invoice grants nothing. Plan cycle allowances are
+              price-book targets, not enforced grants.
+            </li>
+          )}
           <li>
             <span className="text-charcoal">Invoices and proration.</span> Upgrading mid-term and annual renewal dates need
             the provider&apos;s invoice object; neither exists without one.

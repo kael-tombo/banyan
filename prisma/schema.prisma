@@ -144,6 +144,9 @@ model Workspace {
   billingPlan       String?
   billingInterval   String?
   billingSelectedAt DateTime?
+  // Stripe's customer id for this workspace, so checkout reuses one customer
+  // and the webhook can reconcile payments back to it.
+  stripeCustomerId String?
   createdAt DateTime @default(now())
 
   memberships     Membership[]
@@ -164,6 +167,7 @@ model Workspace {
   strategies      Strategy[]
   creditEntries   CreditEntry[]
   creditAccount   CreditAccount?
+  subscriptions   BillingSubscription[]
   recommendations Recommendation[]
   modelCalls      ModelCall[]
   chatMessages    ChatMessage[]
@@ -868,6 +872,36 @@ model CreditAccount {
   available   Int       @default(0)
   reserved    Int       @default(0)
   updatedAt   DateTime  @updatedAt
+}
+
+/// What Stripe has actually sold, mirrored from webhook events. The workspace's
+/// billingPlan/Interval columns remain the founder's intention; a row here means
+/// a payment exists. externalId is Stripe's subscription id.
+model BillingSubscription {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider          String    @default("stripe")
+  externalId        String    @unique
+  plan              String
+  interval          String
+  // active | trialing | past_due | unpaid | incomplete | incomplete_expired | canceled
+  status            String
+  currentPeriodEnd  DateTime?
+  cancelAtPeriodEnd Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([workspaceId, status])
+}
+
+/// One row per Stripe event already applied, keyed by Stripe's event id, so a
+/// retried delivery is recognised instead of running the handler again.
+model BillingEvent {
+  id          String   @id
+  type        String
+  workspaceId String?
+  processedAt DateTime @default(now())
 }
 
 // US-011 / US-012: single-use email links. Only an HMAC of the token is stored.

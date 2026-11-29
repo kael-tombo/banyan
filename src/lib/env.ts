@@ -60,6 +60,9 @@ const envSchema = z.object({
   // stays a recorded choice that charges nothing and says so. Set to a Stripe
   // secret key (test mode first) to let the saved plan open Stripe Checkout.
   STRIPE_SECRET_KEY: z.string().default(""),
+  // The signing secret Stripe gives the webhook endpoint. Empty: deliveries are
+  // refused (503) rather than trusted, and no plan credits are granted.
+  STRIPE_WEBHOOK_SECRET: z.string().default(""),
   WORKER_SECRET: z.string().default(DEV_WORKER_SECRET),
   // Daily cap on live managed-model calls per workspace (quota applies to live
   // calls only; the labeled template fallback is never quota-limited). One

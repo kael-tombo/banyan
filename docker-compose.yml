@@ -47,6 +47,8 @@ x-app-env: &app-env
   # Card checkout (Plan & billing). Empty keeps the page a recorded choice that charges
   # nothing. Test-mode key first; Banyan never sees card data.
   STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+  # Signing secret for POST /api/webhooks/stripe. Empty refuses every delivery.
+  STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
   SEED_USER_EMAIL: ${SEED_USER_EMAIL:-founder@banyan.ai}
   SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-}
   # Sign-in providers (docs/SSO.md); each is offered only when both values are set.

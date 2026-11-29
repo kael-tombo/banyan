@@ -11,6 +11,7 @@
  * provider boundaries in this repo do: no extra dependency, and the price book
  * in plans.ts stays the only source of what a plan costs.
  */
+import crypto from "node:crypto";
 import { env } from "@/lib/env";
 import { planById, priceCents, type BillingInterval, type PlanId } from "./plans";
 
@@ -32,6 +33,8 @@ export type CheckoutRequestInput = {
   successUrl: string;
   cancelUrl: string;
   customerEmail?: string | null;
+  /** Stripe customer from an earlier checkout; one customer per workspace. */
+  customerId?: string | null;
 };
 
 /**
@@ -54,7 +57,15 @@ export function checkoutSessionParams(input: CheckoutRequestInput): URLSearchPar
   params.set("metadata[interval]", input.interval);
   params.set("success_url", input.successUrl);
   params.set("cancel_url", input.cancelUrl);
-  if (input.customerEmail) params.set("customer_email", input.customerEmail);
+  // A returning customer is reused instead of Stripe creating another one for
+  // the same workspace.
+  if (input.customerId) params.set("customer", input.customerId);
+  else if (input.customerEmail) params.set("customer_email", input.customerEmail);
+  // The subscription carries the same references, so invoice events can find
+  // the workspace even when they arrive before the checkout event.
+  params.set("subscription_data[metadata][workspace_id]", input.workspaceId);
+  params.set("subscription_data[metadata][plan]", plan.id);
+  params.set("subscription_data[metadata][interval]", input.interval);
   return params;
 }
 
@@ -167,5 +178,59 @@ export async function verifyCheckoutSession(
     };
   } catch {
     return null;
+  }
+}
+
+
+/** Whether this deployment can accept Stripe webhook deliveries. */
+export function stripeWebhooksConfigured(secret: string = env.STRIPE_WEBHOOK_SECRET): boolean {
+  return secret.trim() !== "";
+}
+
+/**
+ * Verify a Stripe signature header (`t=<unix>,v1=<hex>`) over the raw body.
+ * Rejecting stale timestamps bounds how long a captured delivery is useful.
+ */
+export function verifyStripeSignature(
+  payload: string,
+  header: string | null | undefined,
+  secret: string,
+  options: { toleranceSeconds?: number; nowMs?: number } = {},
+): boolean {
+  if (!header || !secret) return false;
+  const parts = header.split(",").map((part) => part.trim());
+  const timestamp = Number(parts.find((part) => part.startsWith("t="))?.slice(2));
+  const signatures = parts.filter((part) => part.startsWith("v1=")).map((part) => part.slice(3));
+  if (!Number.isFinite(timestamp) || signatures.length === 0) return false;
+
+  const tolerance = options.toleranceSeconds ?? 300;
+  const nowSeconds = (options.nowMs ?? Date.now()) / 1000;
+  if (Math.abs(nowSeconds - timestamp) > tolerance) return false;
+
+  const expected = crypto.createHmac("sha256", secret).update(`${timestamp}.${payload}`).digest("hex");
+  const expectedBuffer = Buffer.from(expected, "hex");
+  return signatures.some((signature) => {
+    if (!/^[0-9a-f]+$/i.test(signature) || signature.length !== expected.length) return false;
+    return crypto.timingSafeEqual(Buffer.from(signature, "hex"), expectedBuffer);
+  });
+}
+
+/** Cancel a subscription at Stripe. False means it is still there. */
+export async function cancelSubscription(
+  subscriptionId: string,
+  options: { secret?: string; fetchImpl?: typeof fetch } = {},
+): Promise<boolean> {
+  const secret = (options.secret ?? env.STRIPE_SECRET_KEY).trim();
+  if (!secret || !/^sub_[A-Za-z0-9_]+$/.test(subscriptionId)) return false;
+  const doFetch = options.fetchImpl ?? fetch;
+  try {
+    const res = await doFetch(`${API}/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+      method: "DELETE",
+      headers: { authorization: `Bearer ${secret}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    return res.ok;
+  } catch {
+    return false;
   }
 }
