@@ -105,6 +105,11 @@ describe("the radar", () => {
     expect(yt.status).toBe("live");
     expect(yt.items[0]).toMatchObject({ title: "Freelance invoicing: the full guide", views: 9000 });
     expect(r.interest[0]).toMatchObject({ article: "FreshBooks", change: 150 });
+    // The key rides in a header, never in a request URL that could end up in a log line.
+    for (const [u, init] of http.mock.calls.filter(([u]) => u.includes("googleapis.com"))) {
+      expect(u).not.toMatch(/key=/);
+      expect(init?.headers?.["x-goog-api-key"]).toBe("k");
+    }
   });
 
   it("reports a failing platform instead of hiding it", async () => {

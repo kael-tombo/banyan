@@ -34,13 +34,18 @@ export class PlatformError extends Error {}
 export async function youtubeSearch(term: string, key: string, http: HttpFetch, now = Date.now()): Promise<TrendItem[]> {
   const after = iso(now - 90 * DAY);
   const q = encodeURIComponent(term);
+  // The key rides in the x-goog-api-key header, not the query string: a request URL with
+  // the key in it would leak it to anything that ever logs a failing request. (The
+  // log redactor's SECRET_VALUE does not parse query strings.)
+  const auth = { headers: { "x-goog-api-key": key } };
   const search = await http(
-    `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=viewCount&maxResults=8&publishedAfter=${after}&q=${q}&key=${encodeURIComponent(key)}`,
+    `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=viewCount&maxResults=8&publishedAfter=${after}&q=${q}`,
+    auth,
   );
   if (search.status !== 200) throw new PlatformError(youtubeError(search.json));
   const ids = ((search.json as { items?: { id?: { videoId?: string } }[] }).items ?? []).map((i) => i.id?.videoId).filter(Boolean) as string[];
   if (ids.length === 0) return [];
-  const stats = await http(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${ids.join(",")}&key=${encodeURIComponent(key)}`);
+  const stats = await http(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${ids.join(",")}`, auth);
   if (stats.status !== 200) throw new PlatformError(youtubeError(stats.json));
   return parseYoutubeVideos(stats.json, term);
 }
