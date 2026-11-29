@@ -708,3 +708,53 @@ template, and the label says why.
 - Agent runs (R2) have not started. A separate platform (`central-brain-agent-platform`) addresses
   the design's other blockers, and adopting it would supersede ADR-006. That decision is open.
 - The session provider is still here, pending the decision on whether to keep it as a backup.
+
+---
+
+## 2026-11-29 — Worker survives a starting database; shared rate limits hold their window
+
+Found by reading the running Docker stack: `/api/health` reported `failed: 19` jobs, and every web boot logged
+`[ratelimit] Redis unavailable`, even though Redis was healthy.
+
+### `db-readiness` + worker boot gate
+
+- All 19 dead letters were `maintenance.sweep` occurrences. Compose waits for the Postgres healthcheck, but
+  `pg_isready` answers while Postgres is still replaying WAL, so the first sweep of each boot ran against
+  `FATAL: the database system is starting up` and was discarded. `maintenanceJobOptions` already asked for
+  retries; they were not enough.
+- New `src/lib/runtime/db-readiness.ts`: `isTransientDbError` (Prisma P1001/P1002/P1017/P2024, libpq
+  57P01/57P03/08006, Node ECONNREFUSED/ECONNRESET/ETIMEDOUT, and the recovery messages), `waitForDatabase`
+  (backoff, bounded by `WORKER_DB_WAIT_MS`, non-transient errors fail at once) and `withTransientDbRetry`.
+- `worker/index.ts` waits for a real `SELECT 1` before creating the BullMQ consumer or registering the sweep
+  scheduler, and wraps each sweep in `withTransientDbRetry` so a restart mid-run costs seconds, not the occurrence.
+
+### Rate limiter connection race
+
+- `enableOfflineQueue: false` meant any request in the first moments after boot got `Stream isn't writeable`,
+  and the limiter fell back to per-process buckets — precisely the shared-limit guarantee it exists to provide.
+- The client is now `lazyConnect`, waits up to 1.5 s for `ready` before the first command, and a transient
+  failure marks a 5 s degraded window so an outage does not add latency to every auth request. The ioredis
+  `error` listener is explicit (an unhandled `error` event would crash the process).
+
+### Docker build was broken
+
+- `docker compose build` failed: `scripts/eval-drafts.ts` imported `../tests/evals/products`, and
+  `.dockerignore` excludes `tests/`. Local `tsc` passed only because the files existed on the host, so the
+  image could not be rebuilt at all (the running one is three weeks old).
+- Eval fixtures moved to `scripts/evals/` (`products.ts`, `pages.ts`, `score.ts`); the two eval scripts and
+  `tests/evals/score.test.ts` now import from there.
+- With the build fixed, the rebuilt image then exposed a second runtime defect: `next.config.ts` imports
+  `src/lib/security-headers`, but the runtime stage copies only build output, so `next start` exited with
+  `MODULE_NOT_FOUND` and the web container never served a request. The single pure module is now copied into
+  the runtime stage. Neither defect could have been seen while the image could not be built.
+
+### Evidence rebase in the model
+
+- Replaced the 15% visitor→trial assumption with the measured 5% (published range 3.5–8.5%), so the base
+  cohort is 40 paid / $1,960 MRR at $49, not 120 / $5,880. Workbook revision 8 carries the sensitivity block,
+  and `MARKET_OPPORTUNITY.md` / `STRATEGY_RED_TEAM.md` are rebased with sources.
+- Packaging check: $49/150 credits is not differentiated (SocialBee $49 unlimited AI, Ocoya $29/300 credits,
+  Predis $19/1,300 annual, Metricool $20/5 brands), and every competitor sells annual billing at 16–25% off.
+
+**Verified:** `npx tsc --noEmit` clean; 14 tests across `db-readiness`, `ratelimit`, `queue-and-claim` and
+`evals/score` pass; `docker compose build` green.
