@@ -4,8 +4,11 @@ import {
   ANNUAL_MONTHS_FREE,
   MONTHS_PER_YEAR,
   PLANS,
+  CREDITS_PER_CYCLE,
   annualCents,
+  describeAllowance,
   describeSelection,
+  includedCycles,
   formatUsd,
   isBillingInterval,
   isPlanId,
@@ -100,8 +103,28 @@ describe("plan and interval guards", () => {
 
 describe("describeSelection", () => {
   it("names the plan and the period it is billed on", () => {
-    expect(describeSelection(planById("agency")!, "annual")).toBe("Agency · $1990/year, two months free");
+    expect(describeSelection(planById("agency")!, "annual")).toBe("Agency · $1,990/year, two months free");
     expect(describeSelection(planById("starter")!, "monthly")).toBe("Starter · $29/month");
+  });
+});
+
+describe("packaged value unit", () => {
+  it("prices access in cycles, with drafting credits as the meter", () => {
+    expect(CREDITS_PER_CYCLE).toBe(15);
+    expect(includedCycles(planById("starter")!)).toBe(10);
+    expect(includedCycles(planById("pro")!)).toBe(40);
+    expect(includedCycles(planById("agency")!)).toBe(133);
+  });
+
+  it("never promises more cycles than the included credits pay for", () => {
+    for (const plan of PLANS) {
+      expect(includedCycles(plan) * CREDITS_PER_CYCLE).toBeLessThanOrEqual(plan.creditsPerMonth);
+    }
+  });
+
+  it("names the cycle allowance and the drafting credits together", () => {
+    expect(describeAllowance(planById("starter")!)).toBe("10 cycles/mo · 150 drafting credits");
+    expect(describeAllowance(planById("agency")!)).toBe("133 cycles/mo · 2,000 drafting credits");
   });
 });
 
@@ -109,8 +132,10 @@ describe("formatUsd", () => {
   it("drops cents for whole dollars and keeps them otherwise", () => {
     expect(formatUsd(2_900)).toBe("$29");
     expect(formatUsd(29_000)).toBe("$290");
-    expect(formatUsd(199_000)).toBe("$1990");
+    expect(formatUsd(199_000)).toBe("$1,990");
+    expect(formatUsd(1_990_000)).toBe("$19,900");
     expect(formatUsd(2_417)).toBe("$24.17");
+    expect(formatUsd(123_456)).toBe("$1,234.56");
     expect(formatUsd(0)).toBe("$0");
     expect(formatUsd(5)).toBe("$0.05");
   });

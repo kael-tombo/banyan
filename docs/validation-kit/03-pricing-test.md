@@ -24,7 +24,7 @@ The strategy’s opening hypothesis is **$29 Starter**. This test is allowed to 
 
 Every arm gets exactly the same thing:
 
-- **Founding Starter:** 2 product workspaces, 1 seat, 150 credits/month, LinkedIn and X, approval workflow, basic analytics, email support.
+- **Founding Starter:** 2 product workspaces, 1 seat, 10 cycles/month (150 drafting credits), LinkedIn and X, approval workflow, basic analytics, email support.
 - **Billing:** monthly, first 3 months prepaid, 14-day refund window.
 - **Delivery:** manual onboarding within 5 business days.
 - **Limit stated up front:** live publishing only where SocialFlow is verified; otherwise export.
@@ -74,7 +74,7 @@ Banyan turns one product update into a week of LinkedIn and X posts — planned,
 ### What you get
 
 - Two product workspaces during the founding period
-- 150 credits per month
+- 10 cycles a month (150 drafting credits)
 - Three channel-native drafts per update
 - Human approval before anything publishes
 - LinkedIn and X publishing where verified; export everywhere else

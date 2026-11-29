@@ -59,6 +59,9 @@ These are generous relative to expected usage. They must match `PRICING_STRATEGY
 price book wins. Revisit after 60 days of real consumption; the goal is that a normal founder never hits the
 wall, while a heavy user pays for capacity.
 
+Cycles are the customer-facing unit; credits stay the internal meter. `src/lib/billing/plans.ts` derives a
+plan's cycle allowance from its included credits at 15 per cycle, so the two cannot drift.
+
 ## 5. Expiry and rollover
 
 - Monthly included credits: reset at the billing period; **no rollover**.

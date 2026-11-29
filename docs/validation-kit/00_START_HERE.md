@@ -19,7 +19,7 @@ If yes, build billing and run paid pilots. If no, change the offer or ICP before
 3. **Pick the 10 warmest.** Send 5 messages today and 5 tomorrow using `02-outreach-templates.md`.
 4. **Book the first 3 calls** for the next 48 hours.
 5. **Create the offer and payment link** — do not publish it publicly yet:
-   - Two product workspaces, one seat, 150 credits/month, LinkedIn/X, approval workflow.
+   - Two product workspaces, one seat, 10 cycles/month (150 drafting credits), LinkedIn/X, approval workflow.
    - Three months prepaid, 14-day refund.
    - Price is the arm assigned in the test: $29, $49 or $79.
 6. **Open the tracker** in `01-founder-interview-guide.md`. One row per founder.
@@ -126,7 +126,7 @@ If 30 messages produce fewer than 5 replies, change the channel or the opening l
 ## Pricing test — the only version you need
 
 - Three arms: **$29, $49, $79**.
-- Same offer in every arm: two products, 150 credits, one seat, LinkedIn/X, approval, manual onboarding, three months prepaid, 14-day refund.
+- Same offer in every arm: two products, 10 cycles/month (150 drafting credits), one seat, LinkedIn/X, approval, manual onboarding, three months prepaid, 14-day refund.
 - Randomize 1:1:1 at the first qualified visit.
 - Target 60 qualified visitors per arm; below 30 per arm, the result is directional only.
 - Primary metric: **completed payment within 7 days**.
@@ -140,7 +140,7 @@ Detailed design: `03-pricing-test.md`.
 
 Use this only after the interview, when the founder has described the problem and seen the cycle:
 
-> “Based on what you described — [specific problem] happening [frequency] — I’m opening five founding spots. It’s $[29/49/79] per month for three months, paid upfront. You get two product workspaces, 150 credits a month, and I onboard you personally. If the first cycle doesn’t produce something you’d actually use, I refund the first month. Want one of the five?”
+> “Based on what you described — [specific problem] happening [frequency] — I’m opening five founding spots. It’s $[29/49/79] per month for three months, paid upfront. You get two product workspaces, 10 cycles a month (150 drafting credits), and I onboard you personally. If the first cycle doesn’t produce something you’d actually use, I refund the first month. Want one of the five?”
 
 Then stop talking. A yes means a cleared payment. A “maybe” is a no for the gate. Do not discount further.
 

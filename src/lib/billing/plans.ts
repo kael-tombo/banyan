@@ -9,9 +9,9 @@
  *
  * Amounts are integer cents: no floating-point money. Nothing in this module
  * charges anyone; it is the single source a checkout reads once a payment
- * provider is configured. Plan limits (credits, channels, seats) are recorded
- * here as the price book lists them, and must not be shown to customers as
- * entitlements until billing and scheduled credit grants actually enforce them.
+ * provider is configured. Plan allowances (cycles, channels, seats) are recorded
+ * here as the price book lists them. They are packaging targets, not
+ * entitlements the app enforces, so any surface that shows them must say so.
  */
 
 export type BillingInterval = "monthly" | "annual";
@@ -25,11 +25,23 @@ export type Plan = {
   products: number;
   seats: number;
   channels: number;
+  /** Drafting credits included each month — the internal meter behind the value unit. */
   creditsPerMonth: number;
   historyDays: number;
   /** Sold by contract or waitlist only; not self-serve. */
   contractOnly?: boolean;
 };
+
+/**
+ * What one customer-facing cycle is modeled to cost, in drafting credits.
+ *
+ * A cycle is one strategy → drafts → publish or export → measured result. The
+ * proposed schedule in docs/strategy/CREDIT_AND_USAGE_MODEL.md prices a full
+ * cycle at 15 credits once strategy and analysis are metered; today a typical
+ * two-channel, three-draft run spends 5. Plan allowances stay price-book
+ * targets, not grants the ledger enforces yet.
+ */
+export const CREDITS_PER_CYCLE = 15;
 
 export const MONTHS_PER_YEAR = 12;
 /** Annual billing charges ten months. */
@@ -98,6 +110,17 @@ export function monthlyEquivalentCents(plan: Plan): number {
   return Math.round(priceCents(plan, "annual") / MONTHS_PER_YEAR);
 }
 
+/** The customer-facing allowance: whole cycles a month, rounded down. */
+export function includedCycles(plan: Plan): number {
+  return Math.floor(plan.creditsPerMonth / CREDITS_PER_CYCLE);
+}
+
+/** "10 cycles/mo · 150 drafting credits" — the unit, and the meter behind it. */
+export function describeAllowance(plan: Plan): string {
+  const cycles = includedCycles(plan);
+  return `${cycles} ${cycles === 1 ? "cycle" : "cycles"}/mo · ${groupThousands(plan.creditsPerMonth)} drafting credits`;
+}
+
 export function planById(id: string): Plan | undefined {
   return PLANS.find((plan) => plan.id === id);
 }
@@ -119,9 +142,15 @@ export function describeSelection(plan: Plan, interval: BillingInterval): string
   return `${plan.name} · ${price}${period}`;
 }
 
-/** "$29", "$24.17" — whole dollars lose the decimals. */
+/** 1990 → "1,990". Integer grouping only: money stays in integer cents above. */
+function groupThousands(whole: number): string {
+  return String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+/** "$29", "$1,990", "$24.17" — whole dollars lose the decimals. */
 export function formatUsd(cents: number): string {
   const sign = cents < 0 ? "-" : "";
   const abs = Math.abs(cents);
-  return abs % 100 === 0 ? `${sign}$${abs / 100}` : `${sign}$${(abs / 100).toFixed(2)}`;
+  const dollars = groupThousands(Math.floor(abs / 100));
+  return abs % 100 === 0 ? `${sign}$${dollars}` : `${sign}$${dollars}.${String(abs % 100).padStart(2, "0")}`;
 }

@@ -6,22 +6,26 @@ validated with paid customers. USD, before tax.
 **Canonical reference.** This table is the single source of truth for plan names, prices and allowances. Other
 documents summarize it; if they conflict, this table wins.
 
-**Implementation status (2026-11-28).** Billing, subscriptions and plan enforcement are **not built**. The
-current credit system grants **50 credits once per organization** and has no monthly renewal or expiry. The
-Free row below is a proposed **25 credits/month** allowance, not current behavior. Do not put these limits in
-product copy until billing and scheduled grants exist.
+**Implementation status (2026-11-29).** Annual billing arithmetic and a Stripe Checkout session exist, but
+subscriptions, webhooks, monthly grants and plan enforcement are **not built**. The credit system grants **50
+credits once per organization** and has no renewal or expiry. The cycle allowances below are proposed packaging
+targets, not current entitlements; do not put them in product copy as included limits until grants exist.
 
 ## 1. Recommended price book
 
-| Plan | Target | Monthly | Annual (10×) | Products | Seats | Credits/mo | Channels | History |
+| Plan | Target | Monthly | Annual (10×) | Products | Seats | Cycles/mo (credits) | Channels | History |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Free | Explorer | $0 | — | 1 | 1 | 25 | 2 | 14 days |
-| Starter | Solo founder | **$29** | **$290** | 2 | 1 | 150 | 4 | 90 days |
-| Pro | Growth operator | **$79** | **$790** | 5 | 3 | 600 | 10 | 1 year |
-| Agency | Multi-client | **$199** | **$1,990** | 15 | 10 | 2,000 | 30 | 2 years |
+| Free | Explorer | $0 | — | 1 | 1 | 1 (25) | 2 | 14 days |
+| Starter | Solo founder | **$29** | **$290** | 2 | 1 | 10 (150) | 4 | 90 days |
+| Pro | Growth operator | **$79** | **$790** | 5 | 3 | 40 (600) | 10 | 1 year |
+| Agency | Multi-client | **$199** | **$1,990** | 15 | 10 | 133 (2,000) | 30 | 2 years |
 | Enterprise | Organization | Custom from **$24,000/yr** + onboarding | Custom | Custom | Custom | Custom | Custom | Custom |
 
 Annual = ten monthly payments (two months free). Extra credits: **$10 per 100**, 12-month expiry.
+
+A **cycle** is one strategy → drafts → publish or export → measured result. Plans are sold in cycles a month;
+the bracketed number is the drafting credits those cycles are modeled to spend (15 per cycle, per
+`CREDIT_AND_USAGE_MODEL.md`). Credits stay the meter, not the headline.
 
 ### The $49 prior in the financial model
 
@@ -42,24 +46,24 @@ Agency and Enterprise are **waitlist/contract only** until the required features
 ## 2. What each plan includes
 
 ### Free — prove the cycle
-- 1 product, 2 channels, 25 credits/month, manual/export only.
+- 1 product, 2 channels, 1 cycle/month (25 drafting credits), manual/export only.
 - Full approval gate, tracked links, visits/signups, 14-day history.
 - No card required. No rollover. No auto-publishing.
 
 ### Starter — run one product seriously
-- 2 products, 4 channels, 150 credits, 1 seat.
+- 2 products, 4 channels, 10 cycles/month (150 drafting credits), 1 seat.
 - SocialFlow publishing when verified; export always.
 - Strategy, campaigns, content, approvals, first-party outcomes, 90-day history.
 - Email support, 2-business-day response.
 
 ### Pro — multiple products and a collaborator
-- 5 products, 10 channels, 600 credits, 3 seats.
+- 5 products, 10 channels, 40 cycles/month (600 drafting credits), 3 seats.
 - Experiments, recommendations, 1-year history.
 - Priority support, 1-business-day response.
 - Extra credits at $10/100.
 
 ### Agency — client operations
-- 15 client products, 30 channels, 2,000 credits, 10 seats.
+- 15 client products, 30 channels, 133 cycles/month (2,000 drafting credits), 10 seats.
 - Client approval links, consolidated reporting, usage allocation.
 - **Gated:** only sell after isolation, approvals and reporting pass an end-to-end test.
 - Onboarding call included.
@@ -88,7 +92,7 @@ The $29 Starter is intentionally above commodity scheduling and below team suite
 ## 4. Packaging rules
 
 - Never paywall approval, publication status, export or first-party outcome tracking.
-- Credits are included on every paid plan; overage is transparent.
+- Cycles are the unit of value; drafting credits are the meter behind them, and overage is transparent.
 - Product count is the primary upgrade trigger; seats are secondary.
 - No “unlimited” AI.
 - No feature-gating that prevents a customer from completing one full cycle on Starter.
