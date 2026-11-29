@@ -175,7 +175,7 @@ async function writeDraft(
   const selection = currentRuntimeSelection();
   let agentNote = "";
   let agentDraft: AgentDraft | null = null;
-  if (selection.runtime === "opencode" && channel !== "shortvideo") {
+  if (selection.runtime !== "direct" && channel !== "shortvideo") {
     agentDraft = await draftWithAgents({ workspaceId: ctx.workspaceId, taskId: ctx.task.id, attempt: ctx.task.attempts, channel, format, campaignId: campaign?.id ?? null, context: contextBlock(biz) }).catch(
       (err: Error): AgentDraft => {
         logEvent("error", "agent_run_failed", { purpose: "content_draft", taskId: ctx.task.id, error: err.message.slice(0, 500) }, "worker");
@@ -214,7 +214,7 @@ async function writeDraft(
       };
     }
     agentNote = ` Agent runtime unavailable, so a single call served this: ${agentDraft.reason}`;
-  } else if (env.AGENT_RUNTIME === "opencode" && channel !== "shortvideo") {
+  } else if (env.AGENT_RUNTIME !== "direct" && channel !== "shortvideo") {
     agentNote = ` ${selection.reason}`;
   }
   const partialId = agentDraft && !agentDraft.ok ? agentDraft.itemId : null;
@@ -257,33 +257,40 @@ async function writeDraft(
   }
   log.push("generated", result.label);
 
+  // The single call fills one item, whichever path created it: the writer's partial draft,
+  // a row a replayed tool call won under the partial unique index (one draft per task), or
+  // a fresh one. A fallback never adds a second item.
+  const fill = {
+    body: result.body,
+    status: "ready_for_review",
+    generationMeta: generationMetaJson(result, { taskId: ctx.task.id }),
+    videoExtras: result.videoExtras ? JSON.stringify(result.videoExtras) : "{}",
+  };
   const item = partialId
     ? // The writer saved a draft before failing: fill that one, so a fallback never adds a second.
-      await prisma.contentItem.update({
-        where: { id: partialId },
-        data: {
-          body: result.body,
-          status: "ready_for_review",
-          generationMeta: generationMetaJson(result, { taskId: ctx.task.id }),
-          videoExtras: result.videoExtras ? JSON.stringify(result.videoExtras) : "{}",
-        },
-      })
-    : await prisma.contentItem.create({
-    data: {
-      workspaceId: ctx.workspaceId,
-      campaignId: campaign?.id ?? null,
-      channel,
-      format,
-      title: `${campaign?.name ?? "Standalone"} — ${channel} ${format}`.slice(0, 160),
-      body: result.body,
-      // Agent drafts go straight to the review queue: they are complete, and
-      // only a recorded human approval can ever move them toward publishing.
-      status: "ready_for_review",
-      generationMeta: generationMetaJson(result, { taskId: ctx.task.id }),
-      videoExtras: result.videoExtras ? JSON.stringify(result.videoExtras) : "{}",
-      sourceRef: `task:${ctx.task.id}`,
-    },
-  });
+      await prisma.contentItem.update({ where: { id: partialId }, data: fill })
+    : await prisma.contentItem
+        .create({
+          data: {
+            workspaceId: ctx.workspaceId,
+            campaignId: campaign?.id ?? null,
+            channel,
+            format,
+            title: `${campaign?.name ?? "Standalone"} — ${channel} ${format}`.slice(0, 160),
+            // Agent drafts go straight to the review queue: they are complete, and
+            // only a recorded human approval can ever move them toward publishing.
+            ...fill,
+            sourceRef: `task:${ctx.task.id}`,
+          },
+        })
+        .catch(async (err) => {
+          if ((err as { code?: string }).code !== "P2002") throw err;
+          // The writer's row exists even though this path did not see it (crash between the
+          // tool call and the result). Fill that row instead of failing the task.
+          const winner = await prisma.contentItem.findFirst({ where: { workspaceId: ctx.workspaceId, sourceRef: `task:${ctx.task.id}` }, select: { id: true } });
+          if (!winner) throw err;
+          return prisma.contentItem.update({ where: { id: winner.id }, data: fill });
+        });
   await prisma.contentRevision.create({
     data: { contentItemId: item.id, title: item.title, body: result.body, note: `Agent draft — ${result.label}`, authorType: "ai", meta: JSON.stringify({ taskId: ctx.task.id }) },
   });

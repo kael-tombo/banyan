@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
   workspace: { status: "active", agentsPausedAt: null as Date | null } as Record<string, unknown> | null,
-  facts: new Map<string, { id: string; source: string }>(),
+  facts: new Map<string, { id: string; source: string; workspaceId: string; category: string }>(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -15,9 +15,11 @@ vi.mock("@/lib/db", () => ({
     workspace: { findUnique: vi.fn(async () => db.workspace) },
     profileFact: {
       findUnique: vi.fn(async ({ where }: { where: { workspaceId_category_key: { key: string } } }) => db.facts.get(where.workspaceId_category_key.key) ?? null),
-      count: vi.fn(async ({ where }: { where: { source: { endsWith: string } } }) => [...db.facts.values()].filter((f) => f.source.endsWith(where.source.endsWith)).length),
-      upsert: vi.fn(async ({ create }: { create: { key: string; source: string } }) => {
-        const row = { id: `fact_${db.facts.size + 1}`, source: create.source };
+      count: vi.fn(async ({ where }: { where: { workspaceId: string; category: string; source: { endsWith: string } } }) =>
+        [...db.facts.values()].filter((f) => f.workspaceId === where.workspaceId && f.category === where.category && f.source.endsWith(where.source.endsWith)).length
+      ),
+      upsert: vi.fn(async ({ create }: { create: { key: string; source: string; workspaceId: string; category: string } }) => {
+        const row = { id: `fact_${db.facts.size + 1}`, source: create.source, workspaceId: create.workspaceId, category: create.category };
         db.facts.set(create.key, row);
         return row;
       }),
@@ -27,7 +29,7 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/lib/agents/handlers/common", () => ({ loadBusinessContext: vi.fn(async () => ({})), contextBlock: () => "Product (user-provided): Acme" }));
 
 import { prisma } from "@/lib/db";
-import { MAX_NOTES_PER_TASK, noteKey, readContext, recordNote } from "@/lib/agents/runtime/opencode/banyan-tools";
+import { MAX_NOTES_PER_TASK, countTaskNotes, noteKey, readContext, recordNote } from "@/lib/agents/runtime/opencode/banyan-tools";
 import { banyanToolDefinitions, nodeSupportsOpenCode } from "@/lib/agents/runtime/opencode/host";
 
 beforeEach(() => {
@@ -70,6 +72,16 @@ describe("recordNote", () => {
   it("refuses notes that are empty or too long", async () => {
     await expect(recordNote("ws_1", "task_1", note("short"))).rejects.toThrow();
     await expect(recordNote("ws_1", "task_1", note("x".repeat(601)))).rejects.toThrow(/600/);
+  });
+
+  it("counts only the notes recorded against the task, including sourced observations", async () => {
+    await recordNote("ws_1", "task_1", note());
+    await recordNote("ws_1", "task_1", { text: "Competitor X raised prices in March.", provenance: "external_observation", source: "founder's notes" });
+    await recordNote("ws_1", "task_10", note("A different task records its own note about channels."));
+    await recordNote("ws_2", "task_1", note("Another workspace records a note about pricing."));
+    expect(await countTaskNotes("ws_1", "task_1")).toBe(2);
+    expect(await countTaskNotes("ws_1", "task_10")).toBe(1);
+    expect(await countTaskNotes("ws_2", "task_1")).toBe(1);
   });
 
   it("keys a note by its task and normalized text", () => {

@@ -53,8 +53,17 @@ vi.mock("@/lib/agents/runtime/opencode/agent-task", () => ({
     return next;
   }),
   modelsOf: () => "anthropic/claude-haiku-5-5",
+  runtimeLabel: () => "OpenCode",
 }));
-vi.mock("@/lib/model/router", () => ({ checkRunQuota: vi.fn(async () => runs.quota) }));
+// Stands in for the router's pre-session gate like the real one: `remaining` is the
+// units still free today, `allowed` grants all `units` a family asks for at once.
+vi.mock("@/lib/model/router", () => ({
+  checkRunQuota: vi.fn(async (_workspaceId: unknown, units: number = 1) => {
+    const free = runs.quota.remaining;
+    if (free >= units) return { allowed: true, reason: null, remaining: free - units };
+    return { allowed: false, reason: "Daily model quota reached.", remaining: 0 };
+  }),
+}));
 
 import { channelRules, flagDraft, MAX_CRITIC_FLAGS, proposeDraft } from "@/lib/agents/runtime/opencode/banyan-tools";
 import { draftWithAgents } from "@/lib/agents/runtime/opencode/drafting";
@@ -182,6 +191,13 @@ describe("draftWithAgents", () => {
     const r = await draftWithAgents(args);
     expect(r.ok).toBe(false);
     expect(runs.calls).toHaveLength(0);
+  });
+
+  it("reserves both units at once: one slot left stops the whole family", async () => {
+    runs.quota = { allowed: true, reason: null, remaining: 1 }; // yes for 1 unit, not for 2
+    const r = await draftWithAgents(args);
+    expect(r.ok).toBe(false);
+    expect(runs.calls).toHaveLength(0); // the writer never starts, so the critic can't bill past the cap
   });
 });
 

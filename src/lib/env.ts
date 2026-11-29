@@ -65,7 +65,14 @@ const envSchema = z.object({
   // task (default, always available). "opencode" = the embedded OpenCode host
   // with tools and subagents; until roadmap R2 builds it, selection resolves
   // to "direct" with a labelled reason (src/lib/agents/runtime/select.ts).
-  AGENT_RUNTIME: z.enum(["direct", "opencode"]).default("direct"),
+  AGENT_RUNTIME: z.enum(["direct", "opencode", "platform"]).default("direct"),
+  // Central-brain agent platform (HTTP). Banyan keeps the orchestrator; the platform runs the inner loop of one
+  // task against its own registered roster, and calls Banyan's signed tool endpoint for records and proposals.
+  AGENT_PLATFORM_URL: z.string().default(""),
+  AGENT_PLATFORM_API_KEY: z.string().default(""),
+  AGENT_PLATFORM_SIGNING_SECRET: z.string().default(""),
+  // Where the platform calls Banyan's tools. Empty: NEXT_PUBLIC_APP_URL + /api/agent-tools (https in production).
+  AGENT_PLATFORM_TOOL_URL: z.string().default(""),
   // Model tiers for the opencode runtime, each "provider/model". STRONG is
   // required when AGENT_RUNTIME=opencode; FAST and CRITIC fall back to STRONG.
   // In production CRITIC must differ from FAST (roster.modelTiers enforces it).
@@ -162,6 +169,22 @@ function readEnv() {
       modelTiers(data, { production: data.NODE_ENV === "production" });
     } catch (err) {
       throw new Error(`Invalid environment configuration — ${(err as Error).message}`);
+    }
+  }
+  // The platform runtime has no embedded SDK, so it needs its endpoint, project key and signing secret at boot.
+  // A missing one is a configuration error, never a silent fall back to direct.
+  if (data.AGENT_RUNTIME === "platform" && !isBuildPhase) {
+    const missing = [
+      ["AGENT_PLATFORM_URL", data.AGENT_PLATFORM_URL],
+      ["AGENT_PLATFORM_API_KEY", data.AGENT_PLATFORM_API_KEY],
+      ["AGENT_PLATFORM_SIGNING_SECRET", data.AGENT_PLATFORM_SIGNING_SECRET],
+    ].filter(([, v]) => !v).map(([k]) => k);
+    if (missing.length > 0) {
+      throw new Error(`Invalid environment configuration — ${missing.join(", ")}: required when AGENT_RUNTIME=platform.`);
+    }
+    for (const name of ["AGENT_PLATFORM_URL", "AGENT_PLATFORM_TOOL_URL"] as const) {
+      const value = data[name];
+      if (value && !/^https?:\/\//.test(value)) throw new Error(`Invalid environment configuration — ${name} must be an http(s) URL.`);
     }
   }
   return data;

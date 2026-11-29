@@ -68,6 +68,19 @@ export function publicationJobOptions(publicationId: string, runAt: Date, now: D
   };
 }
 
+/**
+ * The periodic sweep can fire while Postgres is still finishing recovery (seen
+ * on host restart, before the database accepts connections). A transient
+ * infrastructure failure must not spend the occurrence as a dead-letter job;
+ * the work is idempotent, so retry it with backoff.
+ */
+export const maintenanceJobOptions: JobsOptions = {
+  attempts: 3,
+  backoff: { type: "exponential", delay: 2_000 },
+  removeOnComplete: { age: 7 * 24 * 3600, count: 100 },
+  removeOnFail: { age: 30 * 24 * 3600 },
+};
+
 let queuePromise: Promise<Queue> | null = null;
 
 /** Lazily connect, so importing this module never opens a Redis connection. */

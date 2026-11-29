@@ -28,6 +28,234 @@ export async function readContext(workspaceId: string): Promise<string> {
   return contextBlock(await loadBusinessContext(workspaceId));
 }
 
+// ---- Results (R6): recorded outcomes only ----
+
+const clip = (text: string | null | undefined, max: number): string => {
+  const t = (text ?? "").replace(/\s+/g, " ").trim();
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+};
+
+const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "date not recorded");
+
+/**
+ * What Banyan actually recorded: the first-party funnel, confirmed publications, tracked
+ * links, recorded campaign metrics and experiment conclusions. Read-only, workspace-scoped,
+ * and honest by construction: a true zero is printed as 0, and anything Banyan does not
+ * measure (impressions no provider reports, revenue, market data) is absent rather than
+ * estimated. This is the tool the commander answers "how is it going?" from.
+ */
+export async function readResults(workspaceId: string): Promise<string> {
+  await assertAgentsMayAct(workspaceId);
+  const [publicationGroups, recentPublished, linkTotals, links, visits, signups, activations, experiments, metrics] = await Promise.all([
+    prisma.publication.groupBy({
+      by: ["status", "manual"],
+      where: { contentItem: { workspaceId } },
+      _count: { _all: true },
+    }),
+    prisma.publication.findMany({
+      where: { contentItem: { workspaceId }, status: "published" },
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+      take: 5,
+      select: { manual: true, provider: true, externalUrl: true, publishedAt: true, contentItem: { select: { channel: true, title: true } } },
+    }),
+    prisma.trackedLink.aggregate({ where: { workspaceId }, _count: { _all: true }, _sum: { clicks: true }, _max: { lastClickAt: true } }),
+    prisma.trackedLink.findMany({
+      where: { workspaceId },
+      orderBy: [{ clicks: "desc" }, { createdAt: "desc" }],
+      take: 5,
+      select: { slug: true, targetUrl: true, clicks: true, lastClickAt: true },
+    }),
+    prisma.metricEvent.count({ where: { workspaceId, type: "visit" } }),
+    prisma.metricEvent.count({ where: { workspaceId, type: "signup" } }),
+    prisma.metricEvent.count({ where: { workspaceId, type: "onboarding_complete" } }),
+    prisma.experiment.findMany({
+      where: { workspaceId },
+      orderBy: [{ decidedAt: "desc" }, { updatedAt: "desc" }],
+      take: 5,
+      select: { title: true, status: true, successMetric: true, results: true, interpretation: true, limitations: true, nextAction: true, decidedAt: true },
+    }),
+    prisma.campaignMetric.findMany({
+      where: { workspaceId },
+      orderBy: { recordedAt: "desc" },
+      take: 5,
+      select: { metric: true, value: true, source: true, recordedAt: true, note: true, campaign: { select: { name: true } } },
+    }),
+  ]);
+
+  const statusCount = (status: string) =>
+    publicationGroups.filter((g) => g.status === status).reduce((n, g) => n + g._count._all, 0);
+  const providerConfirmed = publicationGroups
+    .filter((g) => g.status === "published" && !g.manual)
+    .reduce((n, g) => n + g._count._all, 0);
+  const manualPublications = publicationGroups
+    .filter((g) => g.status === "published" && g.manual)
+    .reduce((n, g) => n + g._count._all, 0);
+  const publishedTotal = providerConfirmed + manualPublications;
+
+  const lines: string[] = [
+    "Recorded results for this product. Only stored records are included: a 0 is a true zero, and anything Banyan does not measure is absent rather than estimated.",
+    "",
+    "First-party funnel (all time):",
+    `- Tracked visits: ${visits}`,
+    `- Signups recorded from tracked traffic or a recorded source: ${signups}`,
+    `- Onboarding completed: ${activations}`,
+    "",
+    "Publications:",
+    `- Published: ${publishedTotal} (${providerConfirmed} provider-confirmed, ${manualPublications} recorded manually)`,
+    `- Blocked: ${statusCount("blocked")}; failed: ${statusCount("failed")}; waiting to publish: ${statusCount("scheduled") + statusCount("attempting")}`,
+  ];
+  if (publishedTotal === 0) {
+    lines.push("- No publication has been confirmed yet, so there is no live post to measure.");
+  } else if (recentPublished.length > 0) {
+    lines.push("Most recent confirmed publications:");
+    for (const p of recentPublished) {
+      const how = p.manual ? "recorded manually" : `provider-confirmed via ${p.provider}`;
+      lines.push(`- ${p.contentItem.channel}: "${clip(p.contentItem.title, 80)}" — ${p.externalUrl ?? "no live URL recorded"} (${how}, ${day(p.publishedAt)})`);
+    }
+  }
+
+  const totalClicks = linkTotals._sum.clicks ?? 0;
+  lines.push("", "Tracked links:");
+  if (linkTotals._count._all === 0) {
+    lines.push("- None created, so no visits or signups can be attributed to a post.");
+  } else {
+    lines.push(`- ${linkTotals._count._all} link(s), ${totalClicks} click(s) in total, last click ${day(linkTotals._max.lastClickAt)}.`);
+    for (const l of links) lines.push(`- ${l.slug} → ${clip(l.targetUrl, 120)}: ${l.clicks} click(s), last ${day(l.lastClickAt)}`);
+  }
+
+  lines.push("", "Experiments:");
+  if (experiments.length === 0) {
+    lines.push("- None recorded, so there is no measured verdict to cite.");
+  } else {
+    for (const e of experiments) {
+      const head = `- "${clip(e.title, 80)}" — ${e.status}; metric: ${clip(e.successMetric, 60)}`;
+      if (e.status === "complete" && e.interpretation) {
+        lines.push(`${head}. Conclusion: ${clip(e.interpretation, 300)}${e.limitations ? ` Limits: ${clip(e.limitations, 160)}.` : ""}${e.nextAction ? ` Next: ${clip(e.nextAction, 160)}.` : ""} (decided ${day(e.decidedAt)})`);
+      } else if (e.status === "complete") {
+        lines.push(`${head}. Complete, but no conclusion has been recorded, so treat the outcome as unresolved.`);
+      } else {
+        lines.push(`${head}. No verdict yet (${e.status}).`);
+      }
+    }
+  }
+
+  lines.push("", "Recorded campaign metrics (entered by hand or reported by a provider, never estimated):");
+  if (metrics.length === 0) {
+    lines.push("- None recorded.");
+  } else {
+    for (const m of metrics) {
+      const value = typeof m.value === "number" && Number.isFinite(m.value) ? m.value : null;
+      lines.push(`- ${clip(m.campaign.name, 80)}: ${clip(m.metric, 40)} = ${value ?? "value not recorded"} (${m.source === "provider" ? "provider-reported" : "entered by hand"}, ${day(m.recordedAt)})${m.note ? ` — ${clip(m.note, 120)}` : ""}`);
+    }
+  }
+
+  lines.push("", "A missing number above is not zero unless it says 0; Banyan shows only what it recorded.");
+  return lines.join("\n");
+}
+
+// ---- Chat proposals (R6): the commander proposes, the founder accepts ----
+
+/**
+ * A chat turn has no AgentTask, so its proposals are rows in `ChatProposal`: stored, shown in the
+ * chat, and inert until a person accepts them. Accepting creates the normal record (a draft in the
+ * approval queue, or an open recommendation) — the agent itself still cannot approve or publish.
+ */
+export type ChatPostInput = { channel: string; format: string; body: string; title?: string };
+export type ChatRecommendationInput = {
+  title: string;
+  rationale: string;
+  evidence: string;
+  confidence?: string;
+  uncertainty?: string;
+};
+
+const proposalKey = (kind: string, parts: string[]) =>
+  `${kind}:${createHash("sha256").update(parts.join("\u0000")).digest("hex").slice(0, 20)}`;
+
+/** One post the founder can review. Validated against the same channel rules the writer task uses. */
+export async function proposeChatPost(workspaceId: string, input: ChatPostInput): Promise<{ id: string; status: string; checks: string[] }> {
+  if (!input.channel || !isChannel(input.channel) || !input.format || !isFormatFor(input.channel, input.format)) {
+    throw new ToolRefused(`Pick a channel and one of its formats: ${Object.keys(CHANNEL_META).join(", ")}.`);
+  }
+  const channel = input.channel;
+  const format = input.format;
+  const body = formatDraft(channel, format, input.body ?? "");
+  if (body.length < 20) throw new ToolRefused("A post needs at least a full sentence.");
+  const limit = draftLimit(channel, format);
+  if (!(channel === "x" && format === "thread") && body.length > limit) {
+    throw new ToolRefused(`The post is ${body.length} characters; the limit is ${limit}. Shorten it and propose again.`);
+  }
+  await assertAgentsMayAct(workspaceId);
+  const title = (input.title ?? "").trim().slice(0, 160) || `${CHANNEL_META[channel].label} ${format} from chat`;
+  const profile = await prisma.productProfile.findUnique({ where: { workspaceId }, select: { brandVoice: true } });
+  const voice = safeJSON<Voice>(profile?.brandVoice ?? "{}", {});
+  const flags = checkDraft({ channel, format, body, banned: bannedTerms(voice.avoid) });
+  const dedupeKey = proposalKey("draft", [channel, format, body]);
+  return saveProposal(workspaceId, {
+    kind: "draft",
+    title,
+    summary: `${CHANNEL_META[channel].label} ${format}: ${clip(body, 160)}`,
+    payload: JSON.stringify({ channel, format, body, title, flags }),
+    dedupeKey,
+  }).then((row) => ({ id: row.id, status: row.status, checks: flags.map((f) => f.message) }));
+}
+
+/** One evidence-backed next move. Refuses without a citation: an uncited recommendation is a guess. */
+export async function proposeRecommendation(
+  workspaceId: string,
+  input: ChatRecommendationInput
+): Promise<{ id: string; status: string }> {
+  const title = (input.title ?? "").trim().slice(0, 120);
+  if (title.length < 5) throw new ToolRefused("Give the recommendation a short title (5 to 120 characters).");
+  const rationale = (input.rationale ?? "").trim().slice(0, 800);
+  if (rationale.length < 20) throw new ToolRefused("Explain in at least a sentence why this is the next move.");
+  const evidence = (input.evidence ?? "")
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 4)
+    .map((summary) => ({ summary: summary.slice(0, 300) }));
+  if (evidence.length === 0) throw new ToolRefused("Cite at least one recorded result or observation as evidence.");
+  const confidence = ["low", "medium", "high"].includes(input.confidence ?? "") ? (input.confidence as string) : "low";
+  const uncertainty = (input.uncertainty ?? "").trim().slice(0, 400);
+  if (confidence === "high" && !uncertainty) {
+    throw new ToolRefused("High confidence needs a stated uncertainty or limitation. Without one, use medium.");
+  }
+  await assertAgentsMayAct(workspaceId);
+  const dedupeKey = proposalKey("recommendation", [title, rationale, evidence.map((e) => e.summary).join("|")]);
+  const row = await saveProposal(workspaceId, {
+    kind: "recommendation",
+    title,
+    summary: clip(rationale, 200),
+    payload: JSON.stringify({ rationale, evidence, confidence, uncertainty }),
+    dedupeKey,
+  });
+  return { id: row.id, status: row.status };
+}
+
+/** Idempotent by content: a replayed call (OpenCode recovery is at-least-once) adopts the existing row. */
+async function saveProposal(
+  workspaceId: string,
+  data: { kind: "draft" | "recommendation"; title: string; summary: string; payload: string; dedupeKey: string }
+): Promise<{ id: string; status: string }> {
+  const existing = await prisma.chatProposal.findUnique({
+    where: { workspaceId_dedupeKey: { workspaceId, dedupeKey: data.dedupeKey } },
+    select: { id: true, status: true },
+  });
+  if (existing) return existing;
+  try {
+    return await prisma.chatProposal.create({ data: { workspaceId, ...data }, select: { id: true, status: true } });
+  } catch (err) {
+    if ((err as { code?: string }).code !== "P2002") throw err;
+    const winner = await prisma.chatProposal.findUnique({
+      where: { workspaceId_dedupeKey: { workspaceId, dedupeKey: data.dedupeKey } },
+      select: { id: true, status: true },
+    });
+    if (!winner) throw err;
+    return winner;
+  }
+}
+
 export type NoteInput = { text: string; provenance: "hypothesis" | "external_observation"; source?: string };
 
 /** A task records at most this many notes; past it, the agent is told to finish. */
@@ -49,8 +277,9 @@ export async function recordNote(workspaceId: string, taskId: string, input: Not
   const key = noteKey(taskId, text);
   const existing = await prisma.profileFact.findUnique({ where: { workspaceId_category_key: { workspaceId, category: "research", key } }, select: { id: true } });
   if (existing) return { id: existing.id, key };
-  const count = await prisma.profileFact.count({ where: { workspaceId, category: "research", source: { endsWith: `task:${taskId}` } } });
-  if (count >= MAX_NOTES_PER_TASK) throw new ToolRefused(`This task already has ${MAX_NOTES_PER_TASK} notes. Finish with your answer.`);
+  if ((await countTaskNotes(workspaceId, taskId)) >= MAX_NOTES_PER_TASK) {
+    throw new ToolRefused(`This task already has ${MAX_NOTES_PER_TASK} notes. Finish with your answer.`);
+  }
   const row = await prisma.profileFact.upsert({
     where: { workspaceId_category_key: { workspaceId, category: "research", key } },
     create: {
@@ -67,6 +296,11 @@ export async function recordNote(workspaceId: string, taskId: string, input: Not
     select: { id: true },
   });
   return { id: row.id, key };
+}
+
+/** The notes this task has actually recorded (both runtimes write them through recordNote). */
+export async function countTaskNotes(workspaceId: string, taskId: string): Promise<number> {
+  return prisma.profileFact.count({ where: { workspaceId, category: "research", source: { endsWith: `task:${taskId}` } } });
 }
 
 // ---- Drafting (R3): a writer proposes one post per task, a critic flags it ----
@@ -132,21 +366,33 @@ export async function proposeDraft(workspaceId: string, task: DraftTask, input: 
     await prisma.contentItem.update({ where: { id }, data: { body } });
   } else {
     const campaign = task.campaignId ? await prisma.campaign.findFirst({ where: { id: task.campaignId, workspaceId }, select: { id: true, name: true } }) : null;
-    const created = await prisma.contentItem.create({
-      data: {
-        workspaceId,
-        campaignId: campaign?.id ?? null,
-        channel,
-        format,
-        title: `${campaign?.name ?? "Standalone"} — ${channel} ${format}`.slice(0, 160),
-        body,
-        // Not in the review queue yet: the task finishes it after the critic has looked.
-        status: "draft",
-        sourceRef: sourceRef(task.taskId),
-      },
-      select: { id: true },
-    });
-    id = created.id;
+    try {
+      const created = await prisma.contentItem.create({
+        data: {
+          workspaceId,
+          campaignId: campaign?.id ?? null,
+          channel,
+          format,
+          title: `${campaign?.name ?? "Standalone"} — ${channel} ${format}`.slice(0, 160),
+          body,
+          // Not in the review queue yet: the task finishes it after the critic has looked.
+          status: "draft",
+          sourceRef: sourceRef(task.taskId),
+        },
+        select: { id: true },
+      });
+      id = created.id;
+    } catch (err) {
+      if ((err as { code?: string }).code !== "P2002") throw err;
+      // A replayed or concurrent call won the race — the partial unique index on
+      // (workspaceId, sourceRef) makes one draft per task a database guarantee, not a
+      // timing assumption. Adopt the winner's row instead of failing the tool.
+      const winner = await prisma.contentItem.findFirst({ where: { workspaceId, sourceRef: sourceRef(task.taskId) }, select: { id: true, status: true } });
+      if (!winner) throw err;
+      if (winner.status !== "draft") throw new ToolRefused("This task's draft was already submitted for review. Finish now.");
+      id = winner.id;
+      await prisma.contentItem.update({ where: { id }, data: { body } });
+    }
   }
   const profile = await prisma.productProfile.findUnique({ where: { workspaceId }, select: { brandVoice: true } });
   const checks = checkDraft({ channel, format, body, banned: bannedTerms(safeJSON<Voice>(profile?.brandVoice ?? "{}", {}).avoid) }).map((f) => f.message);

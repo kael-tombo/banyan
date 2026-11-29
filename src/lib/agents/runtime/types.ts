@@ -7,9 +7,11 @@
  *
  *   direct   — one model call per task (today's handlers; also the fallback)
  *   opencode — an embedded OpenCode host: tool use and subagents (R2, Node 24)
+ *   platform — the central-brain agent platform over HTTP: its roster runs the task, Banyan's tools
+ *              are called back over the signed tool endpoint
  */
 
-export const RUNTIME_AGENTS = ["planner", "strategist", "researcher", "creator", "writer", "critic", "analyst"] as const;
+export const RUNTIME_AGENTS = ["planner", "strategist", "researcher", "creator", "writer", "critic", "analyst", "commander"] as const;
 export type RuntimeAgent = (typeof RUNTIME_AGENTS)[number];
 
 export type Budget = {
@@ -31,7 +33,7 @@ export type AgentRunResult = {
   sessionRef: string | null;
   summary: string;
   /** Which runtime produced it; a fallback to `direct` says so. */
-  runtime: "direct" | "opencode";
+  runtime: "direct" | "opencode" | "platform";
 };
 
 export type AgentTaskSpec = {
@@ -48,7 +50,7 @@ export type AgentTaskSpec = {
 };
 
 export interface AgentRuntime {
-  readonly name: "direct" | "opencode";
+  readonly name: "direct" | "opencode" | "platform";
   run(task: AgentTaskSpec): Promise<AgentRunResult>;
   resume?(task: AgentTaskSpec, sessionRef: string): Promise<AgentRunResult>;
   cancel(sessionRef: string): Promise<void>;

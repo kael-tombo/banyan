@@ -62,7 +62,7 @@ export async function handlePlanDraft(ctx: import("@/lib/agents/types").HandlerC
   const selection = currentRuntimeSelection();
   let agentNote = "";
   let agent: AgentPlan<PlanDraft> | null = null;
-  if (selection.runtime === "opencode") {
+  if (selection.runtime !== "direct") {
     const prior = ctx.task.output?.data as { question?: unknown; answer?: unknown; runId?: unknown } | undefined;
     const previous =
       typeof prior?.question === "string" && typeof prior.answer === "string" && typeof prior.runId === "string"
@@ -81,7 +81,7 @@ export async function handlePlanDraft(ctx: import("@/lib/agents/types").HandlerC
       };
     }
     if (agent.ok === false) agentNote = ` Agent runtime unavailable, so a single call served this: ${agent.reason}`;
-  } else if (env.AGENT_RUNTIME === "opencode") {
+  } else if (env.AGENT_RUNTIME !== "direct") {
     agentNote = ` ${selection.reason}`;
   }
   const planStopped = agent !== null && agent.ok === false && agent.stopped;
@@ -212,7 +212,7 @@ export async function handleResearch(ctx: import("@/lib/agents/types").HandlerCo
   const selection = currentRuntimeSelection();
   let agentNote = "";
   let agent: AgentResearch<ResearchBrief> | null = null;
-  if (selection.runtime === "opencode") {
+  if (selection.runtime !== "direct") {
     agent = await researchWithAgent({ workspaceId: ctx.workspaceId, taskId: ctx.task.id, attempt: ctx.task.attempts, context: user, schema: RESEARCH_OUTPUT }).catch(
       (err: Error) => {
         log("error", "agent_run_failed", { purpose: "research", taskId: ctx.task.id, error: err.message.slice(0, 500) }, "worker");
@@ -221,7 +221,7 @@ export async function handleResearch(ctx: import("@/lib/agents/types").HandlerCo
     );
     const failed = agent.ok ? null : agent.reason;
     if (failed) agentNote = ` Agent runtime unavailable, so a single call served this: ${failed}`;
-  } else if (env.AGENT_RUNTIME === "opencode") {
+  } else if (env.AGENT_RUNTIME !== "direct") {
     agentNote = ` ${selection.reason}`;
   }
   const stopped = agent !== null && !agent.ok && agent.stopped;

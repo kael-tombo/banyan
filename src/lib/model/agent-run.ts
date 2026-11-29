@@ -48,28 +48,32 @@ export function priceRunUsage(perModel: RunModelUsage[]): RunPrice {
 }
 
 /**
- * May a run start? A run needs RUN_QUOTA_UNITS free slots in today's
- * live-model allowance. Same counter as single-shot calls, because completed
- * runs are recorded as live `ModelCall` rows.
+ * May a run family start? A family of one run needs RUN_QUOTA_UNITS free slots
+ * in today's live-model allowance; a family of several runs (e.g. the writer
+ * and its critic) is gated on all of its units at once, so an admitted family
+ * can never bill past the daily cap member by member. Same counter as
+ * single-shot calls, because completed runs are recorded as live `ModelCall`
+ * rows.
  */
-export function evaluateRunQuota(state: { liveModelActionsToday: number; limitPerDay: number }): QuotaDecision {
+export function evaluateRunQuota(state: { liveModelActionsToday: number; limitPerDay: number }, units: number = RUN_QUOTA_UNITS): QuotaDecision {
   const limit = Math.max(0, Math.floor(state.limitPerDay));
   const used = Math.max(0, Math.floor(state.liveModelActionsToday));
-  if (used + RUN_QUOTA_UNITS > limit) {
+  const n = Math.max(1, Math.floor(units));
+  if (used + n > limit) {
     return {
       allowed: false,
-      reason: `Daily managed-model quota reached (${used}/${limit} live model actions today; one agent run needs ${RUN_QUOTA_UNITS}). The task degrades to the labeled template path until the quota resets at UTC midnight.`,
+      reason: `Daily managed-model quota reached (${used}/${limit} live model actions today; a run family of ${n} needs ${n}). The task degrades to the labeled template path until the quota resets at UTC midnight.`,
       remaining: 0,
     };
   }
-  return { allowed: true, reason: null, remaining: limit - used - RUN_QUOTA_UNITS };
+  return { allowed: true, reason: null, remaining: limit - used - n };
 }
 
 export type AgentRunRecord = {
   workspaceId: string;
   /** The task type or role this run served, e.g. "research" (same vocabulary as ModelPurpose). */
   purpose: string;
-  runtime: "opencode" | "direct";
+  runtime: "opencode" | "direct" | "platform";
   /** Per-model usage across the whole session tree. */
   perModel: RunModelUsage[];
   /** The session tree's total when the provider reports one; preferred over the price table. */

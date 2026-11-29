@@ -2,7 +2,7 @@ import { AIError, TemplateFallbackProvider, type AIProvider, type GenResult, typ
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { log } from "@/lib/log";
-import { evaluateRunQuota, priceRunUsage, type AgentRunRecord } from "@/lib/model/agent-run";
+import { evaluateRunQuota, priceRunUsage, RUN_QUOTA_UNITS, type AgentRunRecord } from "@/lib/model/agent-run";
 import { estimateCostMicros, evaluateQuota, startOfUtcDay, type QuotaDecision } from "@/lib/model/quota";
 import { hasPrompt, promptKey, type PromptRef } from "@/lib/ai/prompts/registry";
 
@@ -247,17 +247,22 @@ export async function recordSchemaResult(modelCallId: string | null, schemaValid
 // --- Agentic runs (ADR-007): one run = one quota unit = one ledger row ---
 
 /**
- * Pre-session gate for the agent runtime: may this workspace start one more
- * agentic run today? Counts the same ledger rows as the single-shot quota —
- * completed runs are recorded as live calls by `recordAgentRun`, so no second
- * counter exists. When refused, the handler degrades to the labeled template
- * path exactly as an over-quota single-shot call does.
+ * Pre-session gate for the agent runtime: may this workspace start this run
+ * family today? `units` defaults to one run; a multi-run family (writer plus
+ * critic) checks all of its units before the first one starts. Counts the same
+ * ledger rows as the single-shot quota — completed runs are recorded as live
+ * calls by `recordAgentRun`, so no second counter exists. When refused, the
+ * handler degrades to the labeled template path exactly as an over-quota
+ * single-shot call does.
  */
-export async function checkRunQuota(workspaceId: string): Promise<QuotaDecision> {
-  return evaluateRunQuota({
-    liveModelActionsToday: await countLiveModelActionsToday(workspaceId),
-    limitPerDay: env.MODEL_MAX_CALLS_PER_DAY,
-  });
+export async function checkRunQuota(workspaceId: string, units: number = RUN_QUOTA_UNITS): Promise<QuotaDecision> {
+  return evaluateRunQuota(
+    {
+      liveModelActionsToday: await countLiveModelActionsToday(workspaceId),
+      limitPerDay: env.MODEL_MAX_CALLS_PER_DAY,
+    },
+    units,
+  );
 }
 
 /**
@@ -291,7 +296,7 @@ export async function recordAgentRun(run: AgentRunRecord): Promise<string | null
       data: {
         workspaceId: run.workspaceId,
         purpose: run.purpose,
-        provider: run.runtime === "opencode" ? "opencode-runtime" : "direct-runtime",
+        provider: run.runtime === "opencode" ? "opencode-runtime" : run.runtime === "platform" ? "central-brain-platform" : "direct-runtime",
         model: models.length > 0 ? models.join("+") : "none",
         isFallback: false,
         promptTokens: price.inputTokens,

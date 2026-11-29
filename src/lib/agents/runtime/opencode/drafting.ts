@@ -1,7 +1,7 @@
 import { log } from "@/lib/log";
 import { checkRunQuota } from "@/lib/model/router";
 import { addCriticFlag, findTaskDraft } from "./banyan-tools";
-import { modelsOf, runAgentTask } from "./agent-task";
+import { modelsOf, runAgentTask, runtimeLabel } from "./agent-task";
 
 /**
  * A content draft as two agent runs (roadmap R3). The writer saves one post with
@@ -44,9 +44,10 @@ export function criticBrief(context: string, draft: string): string {
 }
 
 export async function draftWithAgents(args: { workspaceId: string; taskId: string; attempt: number; channel: string; format: string; campaignId: string | null; context: string }): Promise<AgentDraft> {
-  // Two runs, two quota units: check both are available before starting either.
-  const quota = await checkRunQuota(args.workspaceId);
-  if (!quota.allowed || quota.remaining < 1) return { ok: false, reason: quota.reason ?? "Daily model quota reached.", itemId: null, stopped: false };
+  // Two runs, two quota units: both are reserved before either starts, so the
+  // family never bills past the daily cap member by member.
+  const quota = await checkRunQuota(args.workspaceId, 2);
+  if (!quota.allowed) return { ok: false, reason: quota.reason ?? "Daily model quota reached.", itemId: null, stopped: false };
 
   const context = { channel: args.channel, format: args.format, ...(args.campaignId ? { campaignId: args.campaignId } : {}) };
   const writer = await runAgentTask({
@@ -99,6 +100,6 @@ export async function draftWithAgents(args: { workspaceId: string; taskId: strin
       return 0;
     }
   })();
-  const label = `OpenCode writer agent (${modelsOf(writer)}${writer.stopped ? ", stopped at its limit" : ""})${reviewed ? `, checked by the critic (${criticModels})` : ", not checked: the critic failed"}`;
+  const label = `${runtimeLabel(writer)} writer agent (${modelsOf(writer)}${writer.stopped ? ", stopped at its limit" : ""})${reviewed ? `, checked by the critic (${criticModels})` : ", not checked: the critic failed"}`;
   return { ok: true, itemId: draft.id, label, model: modelsOf(writer), criticFlags: flags, reviewed };
 }

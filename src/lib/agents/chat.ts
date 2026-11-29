@@ -178,9 +178,16 @@ export function trimHistory(history: ChatHistoryItem[], max: number): ChatHistor
  * reply is still useful for orientation. The route attaches the fallback
  * label on the persisted message — the UI renders it.
  */
-export function fallbackChatReply(input: ChatBriefInput, userMessage: string): string {
+/**
+ * `why` names the real cause in the founder's own words when it is not the
+ * common one. A commander agent that stopped or a workspace out of quota has a
+ * live model configured — saying otherwise would be a lie the founder could
+ * check, so the route passes the reason it got instead.
+ */
+export function fallbackChatReply(input: ChatBriefInput, userMessage: string, why?: string): string {
+  const cause = why ? why.charAt(0).toLowerCase() + why.slice(1) : "no live model is configured on this deployment";
   const lines: string[] = [
-    "Template reply — no live model is configured on this deployment, so this is assembled from your workspace records, not generated copy.",
+    `Template reply — ${cause}, so this is assembled from your workspace records, not generated copy.`,
     "",
   ];
   if (input.activeGoal) {
@@ -206,7 +213,9 @@ export function fallbackChatReply(input: ChatBriefInput, userMessage: string): s
   }
   lines.push(
     "",
-    `Your message — "${userMessage.slice(0, 140)}" — needs a live model for a generated answer. Configure model credentials on the deployment, or use the surfaces above; every number shown here comes from records.`
+    why
+      ? `Your message — "${userMessage.slice(0, 140)}" — needs a model answer, and ${cause}. Nothing more was spent on this reply; every number shown here comes from records. Retry the message later, or use the surfaces above.`
+      : `Your message — "${userMessage.slice(0, 140)}" — needs a live model for a generated answer. Configure model credentials on the deployment, or use the surfaces above; every number shown here comes from records.`
   );
   return lines.join("\n");
 }

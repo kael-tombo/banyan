@@ -95,6 +95,14 @@ export const ROSTER: Record<RuntimeAgent, RosterEntry> = {
     description: "Reads recorded results and proposes the next move.",
     system: "You are Banyan's analyst. Read what was measured and propose one recommendation that cites it, with an honest confidence. Missing data lowers confidence; it is never filled in.",
   },
+  commander: {
+    mode: "primary",
+    tier: "strong",
+    steps: 6,
+    tools: [...READ, "banyan_results", "banyan_propose_post", "banyan_propose_recommendation"],
+    description: "Answers the founder's questions in the command center from records, and proposes posts and next moves for approval.",
+    system: "You are Banyan, the founder's agent in the command center. Answer the founder's question from the workspace's records: read the context with banyan_read_context before answering anything the records could decide. A zero is a true zero and a missing number is reported as missing. When it helps, end with one concrete next step. If the founder asks for a post, save it with banyan_propose_post; if the records point to a next move, save it with banyan_propose_recommendation. A proposal waits for the founder to accept it. You never publish, schedule, approve or spend.",
+  },
 };
 
 type Rule = { action: string; resource: string; effect: "allow" | "deny" };
