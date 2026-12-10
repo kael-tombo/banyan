@@ -597,3 +597,419 @@ built the smallest honest version of that cycle over the existing goal runtime.
 - Known limitation: the context-built fallback is grounded and usable, but it is
   still a deterministic skeleton; a live model produces stronger voice. Real
   publishing still needs a verified Postiz connection.
+
+---
+
+## 2026-11-04 — Model governance before R2 (ADR-007)
+
+**Starting point.** A review of the vision/philosophy against the OpenCode brain and
+model architecture found the ADR-006 design well-aligned but three governance seams
+undefined — each would quietly break a documented promise once real agent runs exist.
+Drafted as [ADR-007](docs/ARCHITECTURE_DECISIONS.md) and implemented in the
+config/pure layer, so R2 consumes tested modules instead of inventing governance
+mid-build. No behaviour change for the direct path.
+
+### One run = one quota unit = one ledger row
+
+`MODEL_MAX_CALLS_PER_DAY` counted single-shot calls only, while one agentic run is a
+tree of model calls. Now a run is gated by the same per-workspace daily quota,
+checked *before* the session starts (`checkRunQuota`), and on completion recorded as
+a single live `ModelCall` row with the session tree's aggregate usage
+(`recordAgentRun`, `src/lib/model/router.ts`). Because runs land in the same ledger,
+the existing count covers them — no second counter. The pure math
+(`evaluateRunQuota`, `priceRunUsage`, `RUN_QUOTA_UNITS`) lives in
+`src/lib/model/agent-run.ts`; the router's private count became the exported
+`countLiveModelActionsToday`, one definition for both paths.
+
+### Honest run pricing
+
+A run spans several tier models, some unpriced. `priceRunUsage` sums known prices
+only, and a non-zero `estCostMicros` is always a true total: when any model in the
+run lacks a price, the row records tokens with cost 0 and a structured warning
+(`agent_run_cost_incomplete`) names the unpriced models. A partial sum is never
+presented as a total. `modelPriceKnown()` exported from `src/lib/model/quota.ts`.
+
+### Tiers validate at the boundary
+
+`AGENT_RUNTIME` (`direct` | `opencode`, default `direct`) and
+`AGENT_MODEL_STRONG/FAST/CRITIC` joined the zod env schema (philosophy #7): a
+non-empty value must look like `provider/model`, and a missing strong model fails
+startup only when `AGENT_RUNTIME=opencode` — builds and direct deployments stay
+green. Documented in `.env.example`. In production, `modelTiers` now **refuses** a
+critic that names the writers' model (it was a warning only); development keeps the
+warning. `resolveRuntimeSelection()` (`src/lib/agents/runtime/select.ts`) encodes
+ADR-006's fallback rule: until R2 builds the embedded runtime, `opencode` resolves
+to `direct` with a labelled reason — never silently, never a crash.
+
+### Disambiguation
+
+The dev-only "OpenCode brain" (`scripts/opencode-brain.mjs`,
+`OpenCodeSessionProvider`) now states in both places that it is a V1 text-in/text-out
+gateway, **not** the ADR-006 runtime, and retires when R2 ships.
+
+### Verification
+
+- `npm run typecheck` clean; **848/848 unit tests** (74 files), including 23 new:
+  `tests/agent-run-ledger.test.ts` (pricing + run-quota math),
+  `tests/runtime-select.test.ts` (every selection branch), `tests/env.test.ts`
+  (7 new tier-validation cases), `tests/agent-runtime-roster.test.ts` (production
+  critic rule).
+- Docs kept in step: ADR-007, `AGENT_ORCHESTRATION.md` §5/§8/roadmap,
+  `AGENTIC_RUNTIME.md` (run metering bullet), `CHANGELOG.md`.
+- Known limitation: `recordAgentRun`/`checkRunQuota` have no caller yet — they are
+  R2's contract, unit-tested at the pure layer; the DB wrappers follow the router's
+  existing "the ledger must never break the workflow" pattern.
+
+---
+
+## 2026-11-06 — Fixes from the architecture review
+
+**Starting point.** A review of the OpenCode brain found bugs on today's single-call path and
+promises in ADR-007 that nothing enforced.
+
+### The live path
+
+- **Retries.** `routeComplete` caught every provider error and moved straight to the template,
+  so the retry in `completeValidated` never ran for routed calls. The router now retries a
+  transient failure once, unless the first try was already slow (30 s), so a request is not held
+  for two full timeouts. Every try is a ledger row.
+- **Quota.** The count ignored `ok`, so failed calls used up the allowance.
+- **Status.** With `AI_PROVIDER=opencode` and a key set, selection served templates while
+  `describeLiveModel` reported a live model. Both now share one rule.
+
+### Tasks
+
+`executeTask` held a fixed 5-minute lease and finished with an unconditional update. A handler
+slower than the lease was requeued and could run twice, and a late result overwrote a founder's
+cancel. It now renews the lease while the handler runs, and every outcome applies only if
+`status = running` and `attempts` still match. Otherwise the `TaskRun` is marked `superseded`.
+No handler changes its own task's status, so nothing legitimate is fenced off.
+
+### Governance
+
+`modelTiers` compared whole model names, so `anthropic/haiku` against `anthropic/opus` passed, and
+an empty critic falling back to the strategist's model passed too. It now compares families, against
+both the writers and the strategist, and refuses hosted OpenCode in production. `env.ts` calls it at
+boot; before this, nothing did, so ADR-007's "fails at boot" was not true.
+
+For `OPENAI_BASE_URL` on opencode.ai in production, Banyan degrades to the labeled template instead of
+refusing to boot, because crashing a whole deployment over the model route is worse than a labeled
+template, and the label says why.
+
+### Verification
+
+- `npm run typecheck` clean. New: `tests/model-router.test.ts` (the router had none),
+  `tests/provider-selection.test.ts`, `tests/orchestrator-fencing.test.ts`.
+- Not run: nothing here has run against a real database or a real model. The fencing tests use a
+  mock that applies the where clause; the router tests mock the ledger.
+
+### Still open
+
+- Agent runs (R2) have not started. A separate platform (`central-brain-agent-platform`) addresses
+  the design's other blockers, and adopting it would supersede ADR-006. That decision is open.
+- The session provider is still here, pending the decision on whether to keep it as a backup.
+
+---
+
+## 2026-11-08 — Hardening the agent runtime surface (post-R4 review)
+
+**Starting point.** A review of `1da8e0f..HEAD` (R2 research through the embedded runtime, R3
+writer + critic, R4 asks and budgets, then the onboarding 360 and trend radar) found two
+should-fixes and four nits. All six are now fixed.
+
+### The two should-fixes
+
+- **One draft per agent task at the database.** `proposeDraft` relied on find-then-create keyed
+  on `sourceRef = 'task:<id>'`, while every other side-effect path in the repo is unique-key
+  guarded in Postgres (ADR-002). A partial unique index on `(workspaceId, sourceRef)` for task
+  refs (migration `20261108150000`) makes it a guarantee: the writer tool, the handler's fallback
+  create and the content PATCH route now adopt or refuse a duplicate on P2002, so a replayed
+  tool call (OpenCode recovery is at-least-once) or a concurrent create changes nothing. The
+  migration dedupes existing rows in place rather than deleting history.
+- **Session pointers back in the logs.** The log redactor masks any key matching /session/i, so
+  fallback and incident logs carried `"sessionRef":"[redacted]"` — the field an operator needs
+  to debug a stopped run. The agent logs now say `runRef`.
+
+### The four nits
+
+- **Partial cost posing as a total.** `costUsd` fell out as the sum of the messages that did
+  report a cost, and `agent-task` handed that to the ledger as a reported total. The runtime now
+  tracks `costComplete` (every assistant step priced, no truncation) and only then is the
+  reported sum led; otherwise the price table prices the run and warns about unpriced models, as
+  ADR-007 wants.
+- **Usage truncated at 200 messages.** The runtime's price read took one ascending
+  `message.list` call; it now pages on the list API's cursor (bounded at 50 pages, which the
+  roster's hard step limits make unreachable; the cap only stops a pathological session), with
+  the liveness reads still one bounded call each.
+- **YouTube key in the query string.** The trend radar's YouTube reads send `x-goog-api-key` in
+  a header now; `SECRET_VALUE` redaction would not have caught `key=...` in a logged URL.
+- **The writer-critic family billed member by member.** `checkRunQuota` gated one unit, so a
+  workspace with one slot left could start the writer and let the critic charge one past the
+  daily cap. `checkRunQuota(workspaceId, units)` and `evaluateRunQuota(state, units)` now gate a
+  whole family (drafting asks for 2) before the first member runs; `quota.remaining < 1` is gone.
+
+### Docs
+
+CHANGELOG (Fixed), worklog (this entry), `AGENT_ORCHESTRATION.md` §5/§6 (family reservation,
+paged history, the draft uniqueness guarantee) and ADR-007 decision 3 (the reported-total rule
+in its session-tree shape).
+
+### Verification
+
+- `npm run typecheck` clean; **1022/1022 tests pass (92 files)**, 4 new cases pinning the
+  honest total, cursor pagination, the two-unit family reservation and the key-in-header rule.
+- Not run against a real database: the migration's dedupe UPDATE and index apply on deploy; the
+  P2002 adoption paths are covered by the in-memory Prisma stand-ins only.
+
+---
+
+## 2026-11-08 — R6 first slice: the founder's chat as an OpenCode session
+
+The command center chat was a grounded single call with a template fallback. When the OpenCode
+runtime is selected and this process can run it (Node 24), each turn is now one `commander`
+agent run:
+
+- One session per workspace chat (`chat-<workspaceId>`), kept across turns — the agent does not
+  re-read what it already read, and the runtime's prompt dedupe keeps a retried turn from asking
+  the work twice (conformance V07).
+- The roster grew a `commander` primary agent on the strong tier, allowed the registered read
+  tools only (context, channel rules; `banyan_results` when its tool lands). No ask tool: the
+  founder is already present.
+- Governance per ADR-007: `checkRunQuota` before the turn, one ledger row per turn via
+  `runAgentTask`; an incident for a turn that stopped early, so a chat outage is visible where
+  the other agent incidents are.
+- Degradation: a quota-refused, stopped or failed turn serves the records-based template reply
+  with the reason in the label — never a second paid call after a stopped run. Direct deployments
+  and processes that cannot run the SDK (Node < 24) keep today's single grounded call.
+
+### What is deliberately not in this slice
+
+Propose tools for chat turns (whose proposals are not task-bound, so a schema change would come
+first) are the next R6 increment. Not yet run against a real model on Node 24.
+
+### Verification
+
+- `npm run typecheck` clean; **1027/1027 tests pass (93 files)**, including 5 in the new
+  `tests/opencode-chat.test.ts`. Typecheck covers the new roster entry and the route branch.
+
+---
+
+## 2026-11-28 — `banyan_results`: the read tool the roster already promised
+
+The R6 note closed with "`banyan_results` are next", and the roster already allowed it for the
+commander, planner, strategist, critic and analyst. But no implementation existed and the host
+registered no tool of that name: an allowed tool the model could never see, and one clean gap
+between the design document and the runtime.
+
+### What the tool reads
+
+- **First-party funnel**: tracked visits, signups recorded from tracked traffic or a recorded
+  source, and onboarding completions — one `count` each, workspace-scoped.
+- **Publications**: status counts grouped by status and manual flag, so a provider confirmation is
+  never conflated with a live URL a founder pasted in; the five most recent confirmed posts with
+  their channel, title, URL (or an explicit "no live URL recorded") and date.
+- **Tracked links**: link count, total clicks, last click, and the five busiest links with targets.
+- **Experiments**: the five most recent, quoting a recorded conclusion, limits and next action. A
+  `complete` experiment without a recorded interpretation is labelled unresolved, not summarized —
+  the same rule learning memory uses.
+- **Campaign metrics**: the five most recent readings, labelled `entered by hand` or
+  `provider-reported`, never blended.
+
+The output opens and closes by saying what it is: stored records only, a 0 is a true zero, and
+anything Banyan does not measure is absent rather than estimated.
+
+### Registration and safety
+
+- `readResults` lives with the other tools in `banyan-tools.ts` and, like each of them, re-checks the
+  workspace on every call: archived, deleted or paused agents stop it at the next tool call.
+- `host.ts` registers `banyan_results` with no input (the workspace is bound by the session
+  closure) and returns its text; a refusal is returned to the model as text instead of failing the
+  run, matching `banyan_read_context`.
+- The prior uncommitted chat route referenced `nodeSupportsOpenCode` without importing it; the
+  import is added so the R6 chat slice typechecks.
+
+### Verification
+
+- `npm run typecheck` clean.
+- New `tests/opencode-results.test.ts` (6 tests): true zeros and missing-data wording, provider vs
+  manual publication counts and URLs, link totals and per-link clicks, recorded vs unresolved
+  experiment conclusions, manual vs provider metric labels, and refusal on pause/archive/deletion.
+- `npx vitest run tests/opencode-results.test.ts tests/opencode-tools.test.ts tests/opencode-chat.test.ts`
+  — 20/20 pass.
+- **Validated against real PostgreSQL 16.15** (local Docker, 22 applied migrations) by the guarded
+  integration test `tests/results-db.integration.test.ts` (`BANYAN_DB_INTEGRATION=1`): the `publication.groupBy` shape matches an independent raw-SQL
+  `group by p.status, p.manual` count row for row; `trackedLink.aggregate` returns `_sum.clicks: 9` and a
+  real `_max.lastClickAt`, and on an empty workspace returns `_sum.clicks: null` / `_max.lastClickAt: null`,
+  which the tool turns into a printed `0` rather than a crash. The rendered output carries the correct
+  provider/manual split, live URLs, unresolved vs concluded experiments, and hand-entered vs
+  provider-reported metrics. The test refuses any non-loopback database, creates its own temporary
+  organization and deletes it (cascade) afterwards, and skips itself when the flag is absent.
+- Not run: the tool against a live model; the stand-in Prisma rows in tests still pin formatting, but the
+  query shapes are now proven on generated SQL.
+
+### Still next
+
+Propose tools for chat turns (a chat proposal is not task-bound, so a schema decision comes first),
+and a measured run of the commander with `banyan_results` on a real model.
+
+---
+
+## 2026-11-28 — R6 chat proposals: a proposal is a row, and only a person can accept it
+
+The R6 note ended by naming the blocker honestly: chat proposals are not task-bound, so a schema
+change comes first. This is that schema change and the tools built on it.
+
+### The decision
+
+Chat turns have no `AgentTask`. Reusing `ContentItem` or `GoalPlan` would put half-made suggestions
+in the review queue before anyone asked for them, and every existing propose table keys on a task.
+So chat gets its own `ChatProposal` row: kind (`draft` | `recommendation`), status (`open` |
+`accepted` | `dismissed`), a validated payload, and a content-hash dedupe key unique per workspace.
+It is inert until a person decides. The table is deliberately generic: adding plan or strategy
+proposals later needs no migration, only an acceptance path with a goal or strategy decision.
+
+### Tools
+
+- `banyan_propose_post` — channel and format must be valid for this product; the body goes through
+  the same formatter, length limit and banned-term checks as a writer task. Checks are stored with
+  the proposal and land on the draft on acceptance. A replayed call (OpenCode recovery is
+  at-least-once) returns the existing row.
+- `banyan_propose_recommendation` — at least one citation line required, confidence low/medium/high,
+  and high confidence is refused without a stated limitation. An uncited recommendation is a guess.
+- Both are registered for the `commander` in the roster and the host; neither can publish, approve,
+  schedule or spend, and the tool catalogue's forbidden-word check still applies.
+
+### Acceptance
+
+`src/lib/chat/proposals.ts` is the only writer that turns a proposal into a canonical record. It
+claims the row with a conditional `updateMany` inside a serializable transaction, then creates:
+
+- a `ContentItem` with status `ready_for_review`, `sourceRef: chat:<proposalId>` and its stored flags;
+- or a `Recommendation` with status `open`, its evidence JSON and confidence.
+
+A second click returns the first click's record; a dismissed proposal is refused. The API is
+`PATCH /api/chat/proposals/:id` with `{ action: "accept" | "dismiss" }`. The command-center panel
+shows open proposals under the conversation with Accept/Dismiss, and links to approvals or
+opportunities after acceptance. `GET /api/chat` and every POST response now include the open list.
+
+### Stack configuration
+
+`docker-compose.yml` now passes `AGENT_RUNTIME`, `AGENT_MODEL_STRONG/FAST/CRITIC` into the Node 24
+image. They are still unset here, so the running stack stays on `direct` and this machine's Node 22
+cannot load the OpenCode runtime — by design, with a labelled fallback. The tools are therefore not
+exercised by the current local server until the runtime is switched on with model tiers.
+
+### Verification
+
+- `npm run typecheck` clean; `tests/chat-proposals.test.ts` 10/10 (validation, dedupe, evidence,
+  idempotent acceptance, dismissal, actor recorded).
+- `tests/chat-proposals-db.integration.test.ts` 3/3 on real PostgreSQL 16.15: inert proposal,
+  exactly one review-queue draft after acceptance, replay dedupe, dismissed creates nothing,
+  recommendation lands open with evidence.
+- `tests/results-db.integration.test.ts` 4/4 on the same database (the one-off script it replaces
+  was deleted).
+- Migration `20261128120000_chat_proposals` applied to the local database.
+- Not run: a live model calling the tools, and the UI was not clicked through (build only).
+
+## 2026-11-28 — Central-brain agent platform as a runtime
+
+- **Runtime seam extended:** `AGENT_RUNTIME=platform` joins `direct` and `opencode`. `resolveRuntimeSelection` now takes
+  `platformConfigured` (URL + project key + signing secret); when it is missing, selection degrades to `direct` with a
+  labelled reason, exactly like the OpenCode Node-24 rule. Env validation requires the three values at boot.
+- **`src/lib/agents/runtime/platform/client.ts`:** registers `banyan_read_context`, `banyan_results`,
+  `banyan_propose_post`, `banyan_propose_recommendation`, the `banyan-commander` agent (strong tier, max 8 steps) and
+  the `banyan-chat` workflow; starts one attended run per chat turn with a per-turn idempotency key; polls to terminal.
+  Registration is idempotent and retried after a failure.
+- **`POST /api/agent-tools`:** the platform's signed callback (HMAC-SHA256 over `${timestamp}.${rawBody}`,
+  `x-cb-signature` / `x-cb-timestamp`, 5-minute window). `tenant` is the workspace id and every call is scoped to it.
+  Refusals return as `{ refused }` so the model can correct itself; a bad signature is 401 and runs no tool.
+- **Chat:** `chatWithAgent` branches on the selected runtime; the platform path records its tokens in `ModelCall`
+  (`provider: "central-brain-platform"`, runtime `platform`) and labels the answer "Central-brain platform commander".
+- **Verified live (local platform, real GLM model through the OpenAI-compatible gateway):** run
+  `run_85436ba8165947a580bd323cacfcaea3` on workflow `banyan-chat` succeeded, 6,661 input + 507 output tokens,
+  $0.00086, with three signed tool callbacks. It created proposal `cmx0wly4s0005ufhw9agmeq4b` (X single, 272 chars);
+  accepting it produced content item `cmx0wmbzu000bufhwrrjynf3h` (`ready_for_review`, `sourceRef: chat:<proposal>`,
+  actor recorded), and a second accept returned the same item. The project is `usageClass: internal`: the gateway is
+  OpenCode-hosted inference, which the platform (correctly) refuses for `customer` work; production needs a direct key.
+- **Task agents on the platform (later the same day):** the platform now registers `banyan-planner`, `banyan-researcher`,
+  `banyan-writer` and `banyan-critic` with `banyan_channel_rules`, `banyan_record_note`, `banyan_propose_draft` and
+  `banyan_flag`, each behind a one-step workflow. `runAgentTask` dispatches planning, research and drafting to it under
+  `AGENT_RUNTIME=platform`; the writer and critic stay two runs of one attempt. The task context travels in the run's
+  `correlationId`, so a tool call cannot name another task. Registration also now appends the shared read/propose-only
+  rules to every agent's instructions.
+- **Deferral returns at once:** the poller reads the run's events and, on `step.deferred` or `pool.closed`, cancels the run
+  and returns the reason instead of polling until `AGENT_RUN_TIMEOUT_MS`; the mapped result is marked stopped, so the
+  handler takes its free template rather than spending against the same exhausted allowance. A real quota-exhausted run
+  (`run_73239dc42a35442aabd61c97f3d60038`) had previously deferred for ~26h and only surfaced after the 240s timeout.
+- **Tests:** `tests/platform-deferral.test.ts` (immediate reason, cancel, no re-poll, context and idempotency key, normal
+  completion), `tests/platform-task-agents.test.ts` (planner, researcher, writer+critic dispatch and labels) and
+  `tests/agent-tools-route.test.ts` (signed route: correlation context supplies the task, input cannot override it,
+  task-bound tools refuse without a task, bad/stale signature runs nothing, refusals are data). The research result now
+  counts the task's stored notes (`countTaskNotes`) instead of the run's proposals, which were always zero on the platform. Full suite
+  1075 passed, 7 skipped; `tsc --noEmit` clean. The platform task runs were not exercised against a live model: the
+  gateway's weekly allowance was spent, which is exactly the path the deferral test covers.
+- **Onboarding, same process with the platform runtime enabled:** signup 201, `current: workspace`, invalid time zone
+  400, all required steps 200, `requiredComplete: true`.
+- **Docker remains blocked on this machine:** C: was at 0 bytes when the image build ran; Docker's 45.88 GB data disk
+  then failed to mount and Docker Desktop looped re-provisioning it. It was stopped before it could reformat the disk,
+  so this verification ran with Node 22, the platform's embedded Postgres and `next dev` instead of the stack.
+- **Full acceptance run with the platform runtime enabled** (`BASE_URL=http://localhost:3000 bash scripts/e2e-acceptance.sh`):
+  **152 passed, 5 failed**. The five are the GitHub OAuth provider block: no `OAUTH_GITHUB_*` credentials are set, the dev
+  sign-in page deliberately lists all providers, and `/start` returns `not_configured` instead of the provider redirect.
+  Everything else passed: public surface, signup/login/session/401s, onboarding across its stages, goal creation and
+  planning, profile analysis, drafts and approvals, publishing honesty, cross-workspace isolation (404s), SSRF/body/JSON
+  guards, rate limits and account lifecycle.
+- **Platform tool coverage:** a model-driven `banyan_propose_post` run (see above), and a recommendation proposed through
+  the same signed platform callback (`banyan_propose_recommendation`, evidence: 14 clicks / 1,200 impressions). Accepting
+  it created recommendation `cmx0xadsq00dlufhw41nyd1wv` (open, low confidence, uncertainty recorded) linked at
+  `/app/opportunities`. A second model turn could not run: the gateway returned the OpenCode Go weekly usage limit
+  (resets in ~26h), the platform deferred the step, and Banyan cancelled the run at its 240s timeout without falling back
+  to another paid call.
+
+## 2026-11-29 — Worker survives a starting database; shared rate limits hold their window
+
+Found by reading the running Docker stack: `/api/health` reported `failed: 19` jobs, and every web boot logged
+`[ratelimit] Redis unavailable`, even though Redis was healthy.
+
+### `db-readiness` + worker boot gate
+
+- All 19 dead letters were `maintenance.sweep` occurrences. Compose waits for the Postgres healthcheck, but
+  `pg_isready` answers while Postgres is still replaying WAL, so the first sweep of each boot ran against
+  `FATAL: the database system is starting up` and was discarded. `maintenanceJobOptions` already asked for
+  retries; they were not enough.
+- New `src/lib/runtime/db-readiness.ts`: `isTransientDbError` (Prisma P1001/P1002/P1017/P2024, libpq
+  57P01/57P03/08006, Node ECONNREFUSED/ECONNRESET/ETIMEDOUT, and the recovery messages), `waitForDatabase`
+  (backoff, bounded by `WORKER_DB_WAIT_MS`, non-transient errors fail at once) and `withTransientDbRetry`.
+- `worker/index.ts` waits for a real `SELECT 1` before creating the BullMQ consumer or registering the sweep
+  scheduler, and wraps each sweep in `withTransientDbRetry` so a restart mid-run costs seconds, not the occurrence.
+
+### Rate limiter connection race
+
+- `enableOfflineQueue: false` meant any request in the first moments after boot got `Stream isn't writeable`,
+  and the limiter fell back to per-process buckets — precisely the shared-limit guarantee it exists to provide.
+- The client is now `lazyConnect`, waits up to 1.5 s for `ready` before the first command, and a transient
+  failure marks a 5 s degraded window so an outage does not add latency to every auth request. The ioredis
+  `error` listener is explicit (an unhandled `error` event would crash the process).
+
+### Docker build was broken
+
+- `docker compose build` failed: `scripts/eval-drafts.ts` imported `../tests/evals/products`, and
+  `.dockerignore` excludes `tests/`. Local `tsc` passed only because the files existed on the host, so the
+  image could not be rebuilt at all (the running one is three weeks old).
+- Eval fixtures moved to `scripts/evals/` (`products.ts`, `pages.ts`, `score.ts`); the two eval scripts and
+  `tests/evals/score.test.ts` now import from there.
+- With the build fixed, the rebuilt image then exposed a second runtime defect: `next.config.ts` imports
+  `src/lib/security-headers`, but the runtime stage copies only build output, so `next start` exited with
+  `MODULE_NOT_FOUND` and the web container never served a request. The single pure module is now copied into
+  the runtime stage. Neither defect could have been seen while the image could not be built.
+
+### Evidence rebase in the model
+
+- Replaced the 15% visitor→trial assumption with the measured 5% (published range 3.5–8.5%), so the base
+  cohort is 40 paid / $1,960 MRR at $49, not 120 / $5,880. Workbook revision 8 carries the sensitivity block,
+  and `MARKET_OPPORTUNITY.md` / `STRATEGY_RED_TEAM.md` are rebased with sources.
+- Packaging check: $49/150 credits is not differentiated (SocialBee $49 unlimited AI, Ocoya $29/300 credits,
+  Predis $19/1,300 annual, Metricool $20/5 brands), and every competitor sells annual billing at 16–25% off.
+
+**Verified:** `npx tsc --noEmit` clean; 14 tests across `db-readiness`, `ratelimit`, `queue-and-claim` and
+`evals/score` pass; `docker compose build` green.

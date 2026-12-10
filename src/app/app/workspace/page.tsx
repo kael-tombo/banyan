@@ -4,6 +4,8 @@ import { PageHeader, Badge } from "@/components/ui";
 import { WorkspaceProfileForm, ChannelBadge } from "./form";
 import Link from "next/link";
 
+export const metadata = { title: "Workspace" };
+
 export default async function WorkspacePage() {
   const ctx = await requireWorkspaceServer();
   const channels = JSON.parse(ctx.profile?.channels || "[]") as string[];

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Card, Textarea } from "@/components/ui";
 import { BanyanMark } from "@/components/BanyanMark";
-import { SendHorizonal, MessageCircle } from "lucide-react";
+import Link from "next/link";
+import { SendHorizonal, MessageCircle, Check, X } from "lucide-react";
 
 /**
  * Command center chat — the conversation with the workspace's growth agent.
@@ -24,7 +25,29 @@ export type ChatMessageDTO = {
   createdAt: string;
 };
 
+export type ChatProposalDTO = {
+  id: string;
+  kind: string;
+  title: string;
+  summary: string;
+  payload: string;
+  acceptedRef: string | null;
+  createdAt: string;
+};
+
 const MAX_LEN = 2000;
+
+/** What a proposal would create, shown before the founder decides. */
+function proposalPreview(p: ChatProposalDTO): string {
+  try {
+    const payload = JSON.parse(p.payload) as { body?: unknown; rationale?: unknown };
+    const text = typeof payload.body === "string" ? payload.body : typeof payload.rationale === "string" ? payload.rationale : null;
+    if (text) return text;
+  } catch {
+    /* fall through to the summary */
+  }
+  return p.summary;
+}
 
 const SUGGESTIONS = [
   "What should I focus on this week?",
@@ -33,10 +56,22 @@ const SUGGESTIONS = [
   "What can you not do yet?",
 ];
 
-export default function CommandChat({ initialMessages }: { initialMessages: ChatMessageDTO[] }) {
+/** `compact` fits a side column: shorter log, suggestions as a list, no key hints. */
+export default function CommandChat({
+  initialMessages,
+  initialProposals = [],
+  compact = false,
+}: {
+  initialMessages: ChatMessageDTO[];
+  initialProposals?: ChatProposalDTO[];
+  compact?: boolean;
+}) {
   const [messages, setMessages] = useState<ChatMessageDTO[]>(initialMessages);
+  const [proposals, setProposals] = useState<ChatProposalDTO[]>(initialProposals);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deciding, setDeciding] = useState<string | null>(null);
+  const [decision, setDecision] = useState<{ text: string; href: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -67,7 +102,12 @@ export default function CommandChat({ initialMessages }: { initialMessages: Chat
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ content }),
       });
-      const body = (await res.json()) as { userMessage?: ChatMessageDTO; assistantMessage?: ChatMessageDTO; error?: string };
+      const body = (await res.json()) as {
+        userMessage?: ChatMessageDTO;
+        assistantMessage?: ChatMessageDTO;
+        proposals?: ChatProposalDTO[];
+        error?: string;
+      };
       if (!res.ok || !body.assistantMessage) {
         setError(body.error ?? "The message could not be answered — nothing ran in the background.");
         // Drop the optimistic bubble; the record was not returned by the server.
@@ -81,6 +121,7 @@ export default function CommandChat({ initialMessages }: { initialMessages: Chat
         next.push(body.assistantMessage!);
         return next;
       });
+      if (body.proposals) setProposals(body.proposals);
     } catch {
       setError("Network error — the message was not sent. Nothing ran in the background.");
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
@@ -90,15 +131,43 @@ export default function CommandChat({ initialMessages }: { initialMessages: Chat
     }
   }
 
+  async function decide(id: string, action: "accept" | "dismiss") {
+    if (deciding) return;
+    setDeciding(id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/chat/proposals/${id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const body = (await res.json()) as { acceptedRef?: string | null; href?: string | null; error?: string };
+      if (!res.ok) {
+        setError(body.error ?? "The decision could not be saved.");
+        return;
+      }
+      setProposals((prev) => prev.filter((p) => p.id !== id));
+      setDecision(
+        action === "accept"
+          ? { text: "Accepted — saved for you to review.", href: body.href ?? "/app/approvals" }
+          : { text: "Dismissed. Nothing was created.", href: "" }
+      );
+    } catch {
+      setError("Network error — the decision was not saved.");
+    } finally {
+      setDeciding(null);
+    }
+  }
+
   const empty = messages.length === 0;
 
   return (
-    <Card id="command-chat">
+    <Card id="command-chat" className={compact ? "flex h-full flex-col" : ""}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-medium text-charcoal">
           <BanyanMark size={20} className="rounded-sm" /> Ask Banyan
         </h2>
-        <p className="text-[13px] text-muted">Reads your records, proposes, never publishes on its own</p>
+        <p className={`text-[13px] text-muted ${compact ? "w-full" : ""}`}>{compact ? "Answers from your records. It never publishes." : "Reads your records, proposes, never publishes on its own"}</p>
       </div>
 
       <div
@@ -106,21 +175,23 @@ export default function CommandChat({ initialMessages }: { initialMessages: Chat
         role="log"
         aria-live="polite"
         aria-label="Conversation with Banyan"
-        className="app-light-scroll mt-4 flex h-80 flex-col gap-3 overflow-y-auto rounded-lg border border-bark/[0.08] bg-ivory/70 p-4"
+        className={`app-light-scroll mt-4 flex flex-col gap-3 overflow-y-auto rounded-lg border border-bark/[0.08] bg-ivory/70 ${compact ? "min-h-56 flex-1 p-3" : "h-80 p-4"}`}
       >
         {empty && !busy ? (
-          <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-            <MessageCircle size={20} className="text-muted" aria-hidden="true" />
-            <p className="max-w-sm text-[13px] leading-5 text-charcoal-soft">
-              Ask about your goal, your funnel or what to do next. Answers come from your workspace records.
-            </p>
-            <div className="flex flex-wrap justify-center gap-2" aria-label="Suggested first questions">
+          <div className={`flex h-full flex-col gap-4 ${compact ? "justify-end" : "items-center justify-center text-center"}`}>
+            {!compact && <MessageCircle size={20} className="text-muted" aria-hidden="true" />}
+            {!compact && (
+              <p className="max-w-sm text-[13px] leading-5 text-charcoal-soft">
+                Ask about your goal, your funnel or what to do next. Answers come from your workspace records.
+              </p>
+            )}
+            <div className={compact ? "flex flex-col gap-1.5" : "flex flex-wrap justify-center gap-2"} aria-label="Suggested first questions">
               {SUGGESTIONS.map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => send(s)}
-                  className="h-8 rounded-lg border border-bark/15 bg-white px-3 text-[13px] text-charcoal transition-colors hover:border-bark/30"
+                  className={`rounded-lg border border-bark/15 bg-white px-3 text-[13px] text-charcoal transition-colors hover:border-bark/30 ${compact ? "py-2 text-left leading-5" : "h-8"}`}
                 >
                   {s}
                 </button>
@@ -164,6 +235,40 @@ export default function CommandChat({ initialMessages }: { initialMessages: Chat
         )}
       </div>
 
+      {proposals.length > 0 && (
+        <div className="mt-3 space-y-2" aria-label="Banyan's proposals waiting for you">
+          <p className="text-xs text-muted">Proposed by Banyan · nothing happens until you decide</p>
+          {proposals.map((p) => (
+            <div key={p.id} className="rounded-lg border border-bark/15 bg-ivory/60 p-3">
+              <p className="text-[13px] font-medium text-charcoal">{p.title}</p>
+              <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[13px] leading-5 text-charcoal-soft">
+                {proposalPreview(p)}
+              </p>
+              <div className="mt-2 flex items-center gap-2">
+                <Button size="sm" onClick={() => void decide(p.id, "accept")} disabled={deciding === p.id}>
+                  <Check size={14} aria-hidden="true" /> {deciding === p.id ? "Saving…" : "Accept"}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => void decide(p.id, "dismiss")} disabled={deciding === p.id}>
+                  <X size={14} aria-hidden="true" /> Dismiss
+                </Button>
+                <span className="ml-auto text-[11px] uppercase tracking-wide text-muted">{p.kind}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {decision && (
+        <p className="mt-2 rounded-lg bg-forest-deep/[0.06] px-3 py-2 text-[13px] text-charcoal">
+          {decision.text}{" "}
+          {decision.href && (
+            <Link href={decision.href} className="underline hover:text-forest-deep">
+              Open
+            </Link>
+          )}
+        </p>
+      )}
+
       {error && (
         <p role="alert" className="mt-2 rounded-lg bg-clay/[0.06] px-3 py-2 text-[13px] text-clay">
           {error}
@@ -191,7 +296,7 @@ export default function CommandChat({ initialMessages }: { initialMessages: Chat
           className="resize-none"
         />
         <div className="mt-2 flex items-center justify-between gap-3">
-          <p className="text-xs text-muted">
+          <p className={`text-xs text-muted ${compact ? "invisible" : ""}`}>
             <kbd className="font-mono">Enter</kbd> sends · <kbd className="font-mono">Shift Enter</kbd> new line ·{" "}
             <span className="num font-mono">
               {input.length.toLocaleString()}/{MAX_LEN.toLocaleString()}
