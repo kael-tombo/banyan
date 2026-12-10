@@ -16,7 +16,7 @@ docker build --quiet --target tools -t banyan-tools . >/dev/null
 docker run --rm --network banyan_default \
   -e SOCIALFLOW_API_URL=http://socialflow:8080 \
   -e SOCIALFLOW_ALLOW_PRIVATE_NETWORK=true \
-  -e SOCIALFLOW_TRANSPORT="${SOCIALFLOW_TRANSPORT:-mcp}" \
+  -e SOCIALFLOW_TRANSPORT="${SOCIALFLOW_TRANSPORT:-rest}" \
   -e SOCIALFLOW_API_KEY="$key" \
   -e APP_SECRET="$APP_SECRET" \
   -e DATABASE_URL="postgresql://${POSTGRES_USER:-banyan}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-banyan}" \

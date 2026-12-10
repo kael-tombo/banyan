@@ -193,15 +193,15 @@ use. Onboarding gives one-click research links for them instead. Details: [ONBOA
 
 ## 7. Connect Banyan to SocialFlow and prove it
 
-1. In Vercel set `SOCIALFLOW_API_URL=https://social.banyan-ai.app`, `SOCIALFLOW_TRANSPORT=mcp`,
+1. In Vercel set `SOCIALFLOW_API_URL=https://social.banyan-ai.app`, `SOCIALFLOW_TRANSPORT=rest`,
    `SOCIALFLOW_VERIFIED=false`, and redeploy.
 2. On `https://www.banyan-ai.app` → **Publishing**: add the SocialFlow connection with the key from step 5, then
    connect your own LinkedIn and X accounts.
 3. **Smoke test with real accounts**, from your own computer in the Banyan repository:
 
    ```bash
-   SOCIALFLOW_API_URL=https://social.banyan-ai.app SOCIALFLOW_API_KEY=<key> SOCIALFLOW_TRANSPORT=mcp npm run smoke:socialflow
-   SOCIALFLOW_API_URL=https://social.banyan-ai.app SOCIALFLOW_API_KEY=<key> SOCIALFLOW_TRANSPORT=mcp npm run smoke:socialflow -- --publish
+   SOCIALFLOW_API_URL=https://social.banyan-ai.app SOCIALFLOW_API_KEY=<key> SOCIALFLOW_TRANSPORT=rest npm run smoke:socialflow
+   SOCIALFLOW_API_URL=https://social.banyan-ai.app SOCIALFLOW_API_KEY=<key> SOCIALFLOW_TRANSPORT=rest npm run smoke:socialflow -- --publish
    ```
 
    The second command publishes one LinkedIn post and one two-post X thread and reads them back. Delete them after.

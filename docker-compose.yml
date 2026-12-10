@@ -65,7 +65,7 @@ x-app-env: &app-env
   OAUTH_X_CLIENT_ID: ${OAUTH_X_CLIENT_ID:-}
   OAUTH_X_CLIENT_SECRET: ${OAUTH_X_CLIENT_SECRET:-}
   # Publishing through SocialFlow (docs/mvp-blockers/01). With the socialflow profile below:
-  #   SOCIALFLOW_API_URL=http://socialflow:8080  SOCIALFLOW_ALLOW_PRIVATE_NETWORK=true  SOCIALFLOW_TRANSPORT=mcp
+  #   SOCIALFLOW_API_URL=http://socialflow:8080  SOCIALFLOW_ALLOW_PRIVATE_NETWORK=true  SOCIALFLOW_TRANSPORT=rest
   # SOCIALFLOW_VERIFIED stays false until npm run smoke:socialflow -- --publish passes on real accounts.
   SOCIALFLOW_API_URL: ${SOCIALFLOW_API_URL:-}
   SOCIALFLOW_VERIFIED: ${SOCIALFLOW_VERIFIED:-false}
