@@ -1,4 +1,4 @@
-import { planById, type BillingInterval, type PlanId } from "./plans";
+import { MONTHS_PER_YEAR, planById, type BillingInterval, type PlanId } from "./plans";
 import { normalizeStatus, planFrom, intervalFrom, planGrantKey, type SubscriptionRow } from "./subscriptions";
 
 /**
@@ -67,6 +67,29 @@ function invoicePeriodStart(invoice: Record<string, unknown>): number | null {
   const lines = record(invoice.lines);
   const first = Array.isArray(lines.data) ? record(lines.data[0]) : {};
   return seconds(record(first.period).start) ?? seconds(invoice.created);
+}
+
+/**
+ * The billing interval the invoice line itself covers, when nothing recorded
+ * says. A line spanning more than ~half a year is an annual period.
+ */
+function invoiceLineInterval(invoice: Record<string, unknown>): BillingInterval | null {
+  const lines = record(invoice.lines);
+  const period = record((Array.isArray(lines.data) ? record(lines.data[0]) : {}).period);
+  const start = seconds(period.start);
+  const end = seconds(period.end);
+  if (start === null || end === null || end <= start) return null;
+  return end - start > 180 * 86_400 ? "annual" : "monthly";
+}
+
+/**
+ * Plan credits one paid invoice covers. Stripe invoices an annual plan once a
+ * year, so that invoice carries all twelve months of the allowance; granting
+ * one month would leave an annual founder with a twelfth of what they paid for.
+ */
+export function creditsForInvoice(plan: PlanId, interval: BillingInterval): number {
+  const perMonth = planById(plan)!.creditsPerMonth;
+  return interval === "annual" ? perMonth * MONTHS_PER_YEAR : perMonth;
 }
 
 function periodEnd(value: unknown): Date | null {
@@ -140,7 +163,8 @@ export async function applyStripeEvent(event: StripeEventEnvelope, deps: Webhook
     workspaceId = existing?.workspaceId ?? text(metadata.workspace_id);
 
     const plan = planFrom(existing?.plan) ?? planFrom(metadata.plan);
-    const interval = intervalFrom(existing?.interval) ?? intervalFrom(metadata.interval) ?? "monthly";
+    const interval =
+      intervalFrom(existing?.interval) ?? intervalFrom(metadata.interval) ?? invoiceLineInterval(object) ?? "monthly";
     const periodStart = invoicePeriodStart(object);
 
     if (!externalId || !workspaceId || !plan || periodStart === null) {
@@ -157,10 +181,9 @@ export async function applyStripeEvent(event: StripeEventEnvelope, deps: Webhook
           cancelAtPeriodEnd: Boolean(object.cancel_at_period_end),
         }),
       );
-      const included = planById(plan)!.creditsPerMonth;
       await deps.grantCredits(
         workspaceId,
-        included,
+        creditsForInvoice(plan, interval),
         planGrantKey(externalId, periodStart),
         `${planById(plan)!.name} plan credits`,
       );

@@ -181,6 +181,32 @@ describe("applying events", () => {
     expect(f.granted.size).toBe(2);
   });
 
+  it("grants twelve months of credits for an annual invoice, which Stripe sends once a year", async () => {
+    const f = fakeDeps();
+    const annual = invoiceEvent("evt_inv_annual", "sub_year");
+    const object = annual.data.object as Record<string, unknown>;
+    object.parent = { subscription_details: { metadata: { workspace_id: "ws-1", plan: "starter", interval: "annual" } } };
+    object.period_end = 1_780_000_000 + 31_536_000;
+
+    await applyStripeEvent(annual, f.deps);
+
+    expect(f.subs.get("sub_year")?.interval).toBe("annual");
+    expect([...f.granted.entries()]).toEqual([[planGrantKey("sub_year", 1_780_000_000), 150 * 12]]);
+  });
+
+  it("reads an annual period from the invoice line when no interval is recorded", async () => {
+    const f = fakeDeps();
+    const annual = invoiceEvent("evt_inv_annual_2", "sub_year_2");
+    const object = annual.data.object as Record<string, unknown>;
+    object.parent = { subscription_details: { metadata: { workspace_id: "ws-1", plan: "starter" } } };
+    object.lines = { data: [{ period: { start: 1_780_000_000, end: 1_780_000_000 + 31_536_000 } }] };
+
+    await applyStripeEvent(annual, f.deps);
+
+    expect(f.subs.get("sub_year_2")?.interval).toBe("annual");
+    expect([...f.granted.values()]).toEqual([150 * 12]);
+  });
+
   it("marks a deleted subscription cancelled without granting anything", async () => {
     const f = fakeDeps([
       {
