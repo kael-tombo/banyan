@@ -27,7 +27,8 @@ Evidence base: the local repositories listed in §2, read on 2026-12-11; GitHub 
    rebrand of OpenPost (AGPL, ~7,800 files, web + mobile + server + docs, 20 platforms, media tools, its own AI,
    billing and MCP). *SocialFlow Lite* is a 2,800-line Go publisher for LinkedIn and X built for Banyan. Banyan
    integrates only with Lite. The full fork's local working tree currently has **all 6,903 tracked files staged for
-   deletion** (nothing pushed). A decision is needed before any "SocialFlow" work (ADR-04).
+   deletion** (nothing pushed). **Decided 2026-12-11 (ADR-04, accepted): SocialFlow Lite is the publisher; the fork is
+   parked.**
 3. **The domain boundaries in the brief are largely already the boundaries in the code** — Banyan as its own control
    plane for growth, SocialFlow as the side-effect boundary, CB as agent infrastructure. The disagreements are
    specific: who owns billing/credits, who owns model keys, and where social intelligence lives (§4).
@@ -35,7 +36,7 @@ Evidence base: the local repositories listed in §2, read on 2026-12-11; GitHub 
    month-old `main`; the CB platform runs only on a developer laptop through a subscription whose terms forbid
    customer use. The architecture is ahead of the evidence. The roadmap (§12) therefore puts *one proven cycle*
    before any consolidation.
-5. **Recommendation:** approve the boundaries and ADRs as proposed, decide ADR-04 (which SocialFlow), and keep
+5. **Recommendation:** approve the remaining boundaries and ADRs as proposed (ADR-04 is accepted), and keep
    Stages 2–8 behind the first live Banyan cycle. Monid is assessed and **not** recommended for production until
    its data provenance is confirmed (MONID_ASSESSMENT.md).
 
@@ -136,7 +137,7 @@ Evidence base: the local repositories listed in §2, read on 2026-12-11; GitHub 
               │  owns: strategy, approvals, generation, credits, billing, first-party outcomes
               │  research module: trend radar providers (+ Monid only if ADR-12 gate passes) [Proposed]
               │
-              ├── REST, Idempotency-Key, contract version ──▶ SocialFlow publisher  [Lite now; full SocialFlow per ADR-04]
+              ├── REST, Idempotency-Key, contract version ──▶ SocialFlow Lite publisher  [ADR-04 accepted]
               │                                                 owns: accounts, tokens, publishing, provider metrics, media
               │
               ├── signed webhooks (envelope §8) ◀──────────────┘  social.content.published / failed, account.expiring
@@ -304,7 +305,7 @@ has run in production.
 
 | ID | Debt | Severity |
 | --- | --- | --- |
-| ED-1 | Two SocialFlows; the fork's local tree has every file staged for deletion | High (decision) |
+| ED-1 | Two SocialFlows — **decided: Lite (ADR-04)**; the parked fork's local tree still has every file staged for deletion | Low (owner to resolve) |
 | ED-2 | Banyan prod (Vercel) runs a different execution path from dev (no worker, no Redis) and a month-old `main` | High |
 | ED-3 | Four separate MCP surfaces with different auth | Medium |
 | ED-4 | CB: six runtime adapters, one sanctioned; ~2,000 lines of debt (M-84) | Medium |

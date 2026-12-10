@@ -1,6 +1,6 @@
 # Ecosystem ADRs (proposed)
 
-Date: 2026-12-11. **Every record here is Proposed.** None is accepted until the founder approves it. Existing
+Date: 2026-12-11. **Every record here is Proposed unless marked Accepted.** None is accepted until the founder approves it. Accepted so far: ADR-04 (2026-12-11). Existing
 accepted records stay authoritative: Banyan [ADR-001…007](../ARCHITECTURE_DECISIONS.md) and the CB platform's
 `docs/adr/`. Where a proposal touches one of those, it says so.
 
@@ -35,7 +35,7 @@ never bills a customer, never stores product data beyond run inputs and outputs.
 **Consequences.** CB stays small and replaceable; the console's "AI company" features are a separate product, not
 platform scope. **Validation.** No product table or product-specific branch in `apps/platform/src/core`.
 
-## ADR-04 Which SocialFlow (decision needed)
+## ADR-04 Which SocialFlow — **Accepted 2026-12-11** (founder)
 
 **Context.** *SocialFlow Lite* (2.8k lines, LinkedIn + X, built to Banyan's contract) and *SocialFlow* (OpenPost
 fork, ~7,800 files, 20 platforms, media tools, its own AI, billing and users). Banyan integrates only with Lite. The
@@ -46,9 +46,12 @@ platform at a time by porting adapters from the fork.
 (b) **The fork becomes SocialFlow, Lite is retired.** 20 platforms at once, but a large AGPL codebase to own, an
 upstream to track, and its own users/billing/AI that overlap Banyan.
 (c) **Track upstream OpenPost unmodified and call it over its API.** Least code owned; depends on upstream's API.
-**Decision (proposed).** (a), revisited after ten paying Banyan workspaces.
+**Decision.** (a): SocialFlow Lite is the publisher; the OpenPost fork is parked, not developed and not deleted.
+Revisit after ten paying Banyan workspaces.
 **Consequences.** Brief's "40+ integrations" is not claimed. Porting an adapter from the fork is the expansion path.
-**Validation.** The founder confirms; the fork checkout's staged deletion is resolved by its owner.
+**Validation.** Founder approved 2026-12-11. Still open: the fork checkout's staged deletion is for its owner to
+resolve. Next for Lite: the first live post (blocker 01), LinkedIn token refresh, webhooks to Banyan, and REST as
+Banyan's default transport (ADR-06).
 
 ## ADR-05 Hermes, OpenClaw, OpenCode, Codex, LangGraph
 
