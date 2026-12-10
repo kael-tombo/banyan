@@ -1,6 +1,6 @@
 # Ecosystem ADRs (proposed)
 
-Date: 2026-12-11. **Every record here is Proposed unless marked Accepted.** None is accepted until the founder approves it. Accepted so far: ADR-04 (2026-12-11). Existing
+Date: 2026-12-11. **Every record here is Proposed unless marked Accepted.** None is accepted until the founder approves it. Accepted so far: ADR-04, ADR-06, ADR-07 (2026-12-11). Existing
 accepted records stay authoritative: Banyan [ADR-001…007](../ARCHITECTURE_DECISIONS.md) and the CB platform's
 `docs/adr/`. Where a proposal touches one of those, it says so.
 
@@ -63,13 +63,13 @@ runtimes. LangGraph is not adopted: Banyan's orchestrator and CB's engine alread
 and retries.
 **Would change it.** A workload a sanctioned runtime cannot serve, measured.
 
-## ADR-06 REST between products, MCP for agents, no gRPC
+## ADR-06 REST between products, MCP for agents, no gRPC — **Accepted 2026-12-11** (founder)
 
 **Decision.** Product-to-product: REST/JSON with idempotency keys and a contract version. Agent-facing: MCP.
 gRPC: not justified at this volume. Banyan's default SocialFlow transport moves from MCP to REST.
 **Validation.** Banyan's smoke script passes over REST; MCP stays for the founder's own operator agent.
 
-## ADR-07 Signed webhooks from producer outboxes; no shared broker
+## ADR-07 Signed webhooks from producer outboxes; no shared broker — **Accepted 2026-12-11** (founder)
 
 **Context.** No cross-system event volume exists. Each system has a local reliable mechanism.
 **Options.** Kafka/NATS/Redis Streams shared bus; signed webhooks from outboxes.
