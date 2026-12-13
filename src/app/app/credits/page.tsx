@@ -4,7 +4,8 @@ import { prisma } from "@/lib/db";
 import { requireWorkspaceServer } from "@/lib/workspace";
 import { Card, PageHeader } from "@/components/ui";
 import { formatInZone } from "@/lib/time-zone";
-import { getBalance } from "@/lib/credits/service";
+import { env } from "@/lib/env";
+import { creditHoldings, getBalance } from "@/lib/credits/service";
 import { fold, KIND_LABEL, PRICING, type CreditKind } from "@/lib/credits/ledger";
 
 export const metadata: Metadata = { title: "Credits" };
@@ -15,7 +16,8 @@ export default async function CreditsPage({ searchParams }: { searchParams: Prom
   const ctx = await requireWorkspaceServer();
   const wid = ctx.workspace.id;
   const balance = await getBalance(wid);
-  const [entries, campaigns] = await Promise.all([
+  const [holdings, entries, campaigns] = await Promise.all([
+    creditHoldings(wid),
     prisma.creditEntry.findMany({ where: { workspaceId: wid }, orderBy: { createdAt: "desc" }, take: 200 }),
     prisma.campaign.findMany({ where: { workspaceId: wid }, select: { id: true, name: true } }),
   ]);
@@ -96,15 +98,39 @@ export default async function CreditsPage({ searchParams }: { searchParams: Prom
             </div>
           )}
         </Card>
+        <div className="space-y-4">
+        <Card>
+          <h2 className="text-base font-medium text-charcoal">When they expire</h2>
+          {holdings.length === 0 ? (
+            <p className="mt-3 text-[13px] text-charcoal-soft">Nothing available right now.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-bark/[0.07]">
+              {holdings.map((h) => (
+                <li key={h.id} className="flex items-baseline justify-between gap-4 py-2.5 text-[13px]">
+                  <span className="min-w-0">
+                    <span className="text-charcoal">{h.note || "Credits"}</span>
+                    <span className="block text-charcoal-soft">{h.expiresAt ? `Until ${formatInZone(h.expiresAt, ctx.workspace.timeZone)}` : "No expiry"}</span>
+                  </span>
+                  <span className="num font-mono text-charcoal">{h.remaining}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-[13px] leading-5 text-charcoal-soft">Credits are spent in this order, soonest expiry first.</p>
+        </Card>
         <Card>
           <h2 className="text-base font-medium text-charcoal">How credits work</h2>
           <ul className="mt-3 space-y-2 text-[13px] leading-5 text-charcoal-soft">
             <li>Writing drafts costs {PRICING.base} credit per run, {PRICING.perDraft} per draft and {PRICING.perExtraChannel} per extra channel. The cost is shown before you approve a strategy.</li>
             <li>Credits are held when work starts and spent only for drafts that exist. If a run stops early, the rest is returned.</li>
             <li>A retried run is never charged twice.</li>
+            {env.FREE_MONTHLY_CREDITS > 0 && (
+              <li>Without a paid plan, your organization gets {env.FREE_MONTHLY_CREDITS} free credits a month, starting the month after you joined. Unused ones do not carry over.</li>
+            )}
             <li>Strategies, analysis, export and recording live links cost nothing.</li>
           </ul>
         </Card>
+        </div>
       </div>
     </>
   );

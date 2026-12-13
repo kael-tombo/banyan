@@ -26,7 +26,7 @@ export type WebhookDeps = {
   findBlockingSubscription(workspaceId: string): Promise<{ externalId: string; status: string } | null>;
   saveStripeCustomer(workspaceId: string, customerId: string): Promise<void>;
   upsertSubscription(row: SubscriptionRow): Promise<unknown>;
-  grantCredits(workspaceId: string, amount: number, key: string, note: string): Promise<unknown>;
+  grantCredits(workspaceId: string, amount: number, key: string, note: string, expiresAt: Date | null): Promise<unknown>;
   cancelSubscription(externalId: string): Promise<boolean>;
 };
 
@@ -80,6 +80,22 @@ function invoiceLineInterval(invoice: Record<string, unknown>): BillingInterval 
   const end = seconds(period.end);
   if (start === null || end === null || end <= start) return null;
   return end - start > 180 * 86_400 ? "annual" : "monthly";
+}
+
+/**
+ * End of the period the invoice paid for: when its credits lapse (no rollover).
+ * The invoice's own period_end is not it: on a subscription invoice that is
+ * where the new period starts. Without line periods it is counted from the start.
+ */
+export function paidPeriodEnd(invoice: Record<string, unknown>, start: number, interval: BillingInterval): Date {
+  const data = record(invoice.lines).data;
+  const ends = (Array.isArray(data) ? data : []).map((l) => seconds(record(record(l).period).end)).filter((e): e is number => e !== null && e > start);
+  if (ends.length > 0) return new Date(Math.max(...ends) * 1000);
+  const end = new Date(start * 1000);
+  const day = end.getUTCDate();
+  end.setUTCMonth(end.getUTCMonth() + (interval === "annual" ? MONTHS_PER_YEAR : 1));
+  if (end.getUTCDate() !== day) end.setUTCDate(0); // 31 January + 1 month is the last day of February
+  return end;
 }
 
 /**
@@ -177,7 +193,7 @@ export async function applyStripeEvent(event: StripeEventEnvelope, deps: Webhook
           plan,
           interval,
           status: "active",
-          currentPeriodEnd: periodEnd(object.period_end),
+          currentPeriodEnd: paidPeriodEnd(object, periodStart, interval),
           cancelAtPeriodEnd: Boolean(object.cancel_at_period_end),
         }),
       );
@@ -186,6 +202,7 @@ export async function applyStripeEvent(event: StripeEventEnvelope, deps: Webhook
         creditsForInvoice(plan, interval),
         planGrantKey(externalId, periodStart),
         `${planById(plan)!.name} plan credits`,
+        paidPeriodEnd(object, periodStart, interval),
       );
       result = { outcome: "applied" };
     }

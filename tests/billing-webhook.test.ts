@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { checkoutSessionParams, verifyStripeSignature } from "@/lib/billing/stripe";
-import { applyStripeEvent, type StripeEventEnvelope, type WebhookDeps } from "@/lib/billing/webhook";
+import { applyStripeEvent, type StripeEventEnvelope, type WebhookDeps, paidPeriodEnd } from "@/lib/billing/webhook";
 import { isBlockingStatus, planGrantKey, type SubscriptionRow } from "@/lib/billing/subscriptions";
 
 const SECRET = "whsec_test_secret";
@@ -58,6 +58,7 @@ type Fake = {
   deps: WebhookDeps;
   subs: Map<string, SubscriptionRow>;
   granted: Map<string, number>;
+  expiries: (Date | null)[];
   events: Set<string>;
   customers: Map<string, string>;
   cancelled: string[];
@@ -66,6 +67,7 @@ type Fake = {
 function fakeDeps(initial: SubscriptionRow[] = []): Fake {
   const subs = new Map(initial.map((s) => [s.externalId, s]));
   const granted = new Map<string, number>();
+  const expiries: (Date | null)[] = [];
   const events = new Set<string>();
   const customers = new Map<string, string>();
   const cancelled: string[] = [];
@@ -86,7 +88,8 @@ function fakeDeps(initial: SubscriptionRow[] = []): Fake {
     upsertSubscription: async (row) => {
       subs.set(row.externalId, row);
     },
-    grantCredits: async (_workspaceId, amount, key) => {
+    grantCredits: async (_workspaceId, amount, key, _note, expiresAt) => {
+      expiries.push(expiresAt);
       // The real ledger writes once per idempotency key.
       if (!granted.has(key)) granted.set(key, amount);
     },
@@ -96,7 +99,7 @@ function fakeDeps(initial: SubscriptionRow[] = []): Fake {
     },
   };
 
-  return { deps, subs, granted, events, customers, cancelled };
+  return { deps, subs, granted, expiries, events, customers, cancelled };
 }
 
 const checkoutEvent = (subscriptionId: string): StripeEventEnvelope => ({
@@ -205,6 +208,16 @@ describe("applying events", () => {
 
     expect(f.subs.get("sub_year_2")?.interval).toBe("annual");
     expect([...f.granted.values()]).toEqual([150 * 12]);
+    expect(f.expiries).toEqual([new Date((1_780_000_000 + 31_536_000) * 1000)]);
+  });
+
+  it("lets plan credits lapse when the paid period ends", () => {
+    const start = Date.UTC(2027, 0, 31) / 1000;
+    const end = Date.UTC(2027, 1, 28) / 1000;
+    // Stripe's invoice.period_end is the start of the new period, so it must not be used.
+    expect(paidPeriodEnd({ period_end: start, lines: { data: [{ period: { start, end } }] } }, start, "monthly")).toEqual(new Date(end * 1000));
+    expect(paidPeriodEnd({ period_end: start }, start, "monthly")).toEqual(new Date("2027-02-28T00:00:00Z"));
+    expect(paidPeriodEnd({}, start, "annual")).toEqual(new Date("2028-01-31T00:00:00Z"));
   });
 
   it("marks a deleted subscription cancelled without granting anything", async () => {

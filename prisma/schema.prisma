@@ -185,6 +185,7 @@ model Workspace {
   strategies      Strategy[]
   creditEntries   CreditEntry[]
   creditAccount   CreditAccount?
+  creditBatches   CreditBatch[]
   subscriptions   BillingSubscription[]
   recommendations Recommendation[]
   modelCalls      ModelCall[]
@@ -248,6 +249,8 @@ model ProductProfile {
   channels        String   @default("[]")
   // JSON: { tone, language, themes, avoid, cta, approvalPreference }
   brandVoice      String   @default("{}")
+  // JSON: { postsPerWeek, formats, audienceFocus } (US-039, src/lib/strategy/preferences.ts)
+  distribution    String   @default("{}")
   // Unused since 2026-12: Workspace.timeZone is the only time zone (US-019).
   timezone        String   @default("UTC")
   // Structured profile from the website analysis (US-022/US-023), JSON arrays of strings
@@ -873,6 +876,8 @@ model CreditEntry {
   idempotencyKey String
   // The reserve entry a settle/release belongs to
   reservationKey String?
+  // JSON [{ batchId, amount }]: the batches a reserve took its credits from (US-061)
+  draws          String?
   campaignId     String?
   note           String    @default("")
   createdAt      DateTime  @default(now())
@@ -880,6 +885,22 @@ model CreditEntry {
   @@unique([workspaceId, idempotencyKey])
   @@index([workspaceId, createdAt])
   @@index([workspaceId, reservationKey])
+}
+
+/// One grant of credits with its own expiry, or none (US-061). The sum of
+/// `remaining` always equals the account's available balance.
+model CreditBatch {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  note        String    @default("")
+  amount      Int
+  remaining   Int
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, remaining])
+  @@index([expiresAt])
 }
 
 /// Cached balance per workspace (US-055/062). It is the row reservations lock,

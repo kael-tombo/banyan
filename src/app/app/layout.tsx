@@ -52,8 +52,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? (await pendingSpotChecks(membership.workspace.id).catch(() => [])).length
     : 0;
 
-  const notifications = await getNotifications(membership.workspace, user.id).catch(() => []);
+  // First the balance: it grants the month's allowance and expires what has lapsed, which notifications read.
   const credits = await getBalance(membership.workspace.id).catch(() => null);
+  const notifications = await getNotifications(membership.workspace, user.id).catch(() => []);
 
   return (
     <AppShell

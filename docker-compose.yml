@@ -41,6 +41,7 @@ x-app-env: &app-env
   OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
   OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
   MODEL_MAX_CALLS_PER_DAY: ${MODEL_MAX_CALLS_PER_DAY:-500}
+  FREE_MONTHLY_CREDITS: ${FREE_MONTHLY_CREDITS:-25}
   # Transactional email (US-010). Empty SMTP_URL: logged as not sent, verification not required.
   SMTP_URL: ${SMTP_URL:-}
   EMAIL_FROM: ${EMAIL_FROM:-Banyan <no-reply@localhost>}

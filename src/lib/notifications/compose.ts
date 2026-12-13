@@ -29,7 +29,12 @@ export type NotificationState = {
   brokenConnections: { id: string; label: string; at: Date }[];
   analysis: { id: string; url: string; status: "ready" | "failed"; error: string | null; at: Date } | null;
   credits: { available: number; since: Date } | null;
+  /** Credits that lapse within EXPIRY_NOTICE_MS; `on` is the date in the workspace's zone. */
+  expiring: { id: string; amount: number; on: string; at: Date }[];
 };
+
+/** How long before they lapse the founder is told. */
+export const EXPIRY_NOTICE_MS = 7 * 86_400_000;
 
 const host = (url: string) => {
   try { return new URL(url).host; } catch { return url; }
@@ -52,6 +57,16 @@ export function composeNotifications(s: NotificationState): NotificationItem[] {
       detail: none ? "Banyan cannot write new drafts until you add some." : "The next set of drafts may not fit.",
       href: "/app/credits",
       at: s.credits.since,
+    });
+  }
+  for (const e of s.expiring) {
+    out.push({
+      key: `expiring:${e.id}`,
+      tone: "news",
+      title: `${e.amount} credit${e.amount === 1 ? " expires" : "s expire"} soon`,
+      detail: `Use ${e.amount === 1 ? "it" : "them"} before ${e.on}. They are spent before your other credits.`,
+      href: "/app/credits",
+      at: new Date(e.at.getTime() - EXPIRY_NOTICE_MS),
     });
   }
   if (s.strategy) {

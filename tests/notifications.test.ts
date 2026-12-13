@@ -5,7 +5,7 @@ import { creditSummary } from "@/lib/credits/ledger";
 import { describeUserAgent } from "@/lib/auth/user-agent";
 
 const at = (h: number) => new Date(Date.UTC(2026, 11, 14, h));
-const none: NotificationState = { review: [], gates: [], strategy: null, failedPosts: [], brokenConnections: [], analysis: null, credits: null };
+const none: NotificationState = { review: [], gates: [], strategy: null, failedPosts: [], brokenConnections: [], analysis: null, credits: null, expiring: [] };
 
 describe("notifications (US-072)", () => {
   it("has nothing to say when nothing waits and nothing failed", () => {

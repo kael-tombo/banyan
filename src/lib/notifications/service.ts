@@ -2,7 +2,8 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { describePublication } from "@/lib/publishing/plain-state";
 import { approvalState } from "@/lib/product/profile-review";
-import { composeNotifications, withReadState, type NotificationItem, type NotificationState, type NotificationView } from "./compose";
+import { formatInZone } from "@/lib/time-zone";
+import { composeNotifications, EXPIRY_NOTICE_MS, withReadState, type NotificationItem, type NotificationState, type NotificationView } from "./compose";
 
 const WEEK = 7 * 86_400_000;
 type Place = { id: string; timeZone: string };
@@ -22,7 +23,7 @@ export const closableGate = (workspaceId: string): Prisma.AgentTaskWhereInput =>
 });
 
 async function currentNotifications({ id: workspaceId, timeZone }: Place): Promise<NotificationItem[]> {
-  const [drafts, gates, strategy, failed, connections, analysis, profile, account, lastTopUp] = await Promise.all([
+  const [drafts, gates, strategy, failed, connections, analysis, profile, account, lastTopUp, expiring] = await Promise.all([
     prisma.contentItem.findMany({ where: { workspaceId, status: "ready_for_review" }, select: { id: true, campaignId: true, updatedAt: true, campaign: { select: { name: true } } } }),
     prisma.agentTask.findMany({ where: closableGate(workspaceId), select: { id: true, title: true, updatedAt: true }, take: 10 }),
     prisma.strategy.findFirst({ where: { workspaceId, status: "proposed" }, orderBy: { version: "desc" }, select: { id: true, version: true, createdAt: true } }),
@@ -37,6 +38,7 @@ async function currentNotifications({ id: workspaceId, timeZone }: Place): Promi
     prisma.productProfile.findUnique({ where: { workspaceId }, select: { fieldSources: true, approvedAt: true } }),
     prisma.creditAccount.findUnique({ where: { workspaceId }, select: { available: true } }),
     prisma.creditEntry.findFirst({ where: { workspaceId, kind: { in: ["grant", "refund"] } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
+    prisma.creditBatch.findMany({ where: { workspaceId, remaining: { gt: 0 }, expiresAt: { gt: new Date(), lte: new Date(Date.now() + EXPIRY_NOTICE_MS) } }, select: { id: true, remaining: true, expiresAt: true } }),
   ]);
 
   const review = new Map<string, NotificationState["review"][number]>();
@@ -65,6 +67,7 @@ async function currentNotifications({ id: workspaceId, timeZone }: Place): Promi
     analysis: analysisOpen,
     // Dated from the last top-up: spending more does not repeat it, running low again after one does.
     credits: account && lastTopUp ? { available: account.available, since: lastTopUp.createdAt } : null,
+    expiring: expiring.flatMap((b) => (b.expiresAt ? [{ id: b.id, amount: b.remaining, on: formatInZone(b.expiresAt, timeZone), at: b.expiresAt }] : [])),
   });
 }
 

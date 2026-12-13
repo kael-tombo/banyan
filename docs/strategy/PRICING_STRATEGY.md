@@ -7,8 +7,8 @@ validated with paid customers. USD, before tax.
 documents summarize it; if they conflict, this table wins.
 
 **Implementation status (2026-11-29).** Annual billing arithmetic and a Stripe Checkout session exist, but
-subscriptions, webhooks, monthly grants and plan enforcement are **not built**. The credit system grants **50
-credits once per organization** and has no renewal or expiry. The cycle allowances below are proposed packaging
+subscriptions, webhooks, monthly grants and plan enforcement are **not built**. Update 2026-12-14: the credit system
+grants **50 credits once per organization**, then 25 free credits a month; batches expire as described below. The cycle allowances below are proposed packaging
 targets, not current entitlements; do not put them in product copy as included limits until grants exist.
 
 ## 1. Recommended price book

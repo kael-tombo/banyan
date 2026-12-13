@@ -10,7 +10,7 @@
  */
 import { prisma } from "@/lib/db";
 import { fold } from "@/lib/credits/ledger";
-import { getBalance, reserveCredits, refundCredits, finalizeReservation, InsufficientCreditsError, releaseStaleReservations, BudgetExceededError, creditsUsedBy } from "@/lib/credits/service";
+import { getBalance, reserveCredits, refundCredits, finalizeReservation, InsufficientCreditsError, grantCredits, expireDueCredits, creditHoldings, releaseStaleReservations, BudgetExceededError, creditsUsedBy } from "@/lib/credits/service";
 import { draftHoldKey, goalDraftPrefix, settleDraftCredit, WORKFLOW_DRAFT_CREDITS } from "@/lib/credits/draft-charge";
 
 async function main() {
@@ -83,6 +83,55 @@ async function main() {
     const after = await getBalance(ws.id);
     const ledgerAfter = fold(await prisma.creditEntry.findMany({ where: { workspaceId: ws.id }, select: { kind: true, amount: true } }));
     check(ledgerAfter.available === after.available && ledgerAfter.reserved === after.reserved, "the balance still equals the ledger after budgeted holds");
+    // US-061: credits come in batches. Soonest expiry is spent first; a lapsed batch is written off once.
+    const day = 86_400_000;
+    const batchSum = async () => (await creditHoldings(ws.id)).reduce((s, b) => s + b.remaining, 0);
+    check((await batchSum()) === after.available, "the batches add up to the balance after everything above");
+    await grantCredits(ws.id, 5, "later", "Later", new Date(Date.now() + 30 * day));
+    await grantCredits(ws.id, 5, "sooner", "Sooner", new Date(Date.now() + day));
+    await grantCredits(ws.id, 5, "sooner", "Sooner", new Date(Date.now() + day));
+    check((await batchSum()) === after.available + 10, "repeating a grant adds no second batch");
+    await reserveCredits(ws.id, 2, "from-sooner");
+    await finalizeReservation(ws.id, "from-sooner", 1); // one spent, one returned to the batch it came from
+    const order = await creditHoldings(ws.id);
+    check(order[0].note === "Sooner" && order[0].remaining === 4 && order[1].note === "Later" && order[1].remaining === 5, "credits that expire soonest are spent first, and an unused hold goes back to its batch");
+
+    await reserveCredits(ws.id, 1, "held-over-expiry"); // 3 left in the batch, 1 on hold
+    const lapse = (note: string) => prisma.creditBatch.updateMany({ where: { workspaceId: ws.id, note }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await lapse("Sooner");
+    const beforeExpiry = (await prisma.creditAccount.findUniqueOrThrow({ where: { workspaceId: ws.id } })).available;
+    await Promise.all([expireDueCredits(), expireDueCredits(), getBalance(ws.id)]);
+    await expireDueCredits();
+    const expired = await prisma.creditEntry.findMany({ where: { workspaceId: ws.id, kind: "expire" } });
+    check(expired.length === 1 && expired[0].amount === 3, `a batch expiring with 3 credits left writes one expire entry of 3, however often the job runs (${expired.map((e) => e.amount).join(", ")})`);
+    check((await getBalance(ws.id)).available === beforeExpiry - 3, "the balance drops by what expired");
+    await finalizeReservation(ws.id, "held-over-expiry", 0);
+    await expireDueCredits();
+    const late = await prisma.creditEntry.findMany({ where: { workspaceId: ws.id, kind: "expire" }, orderBy: { createdAt: "asc" } });
+    check(late.length === 2 && late[1].amount === 1, "a credit on hold when its batch lapsed lapses once the hold returns");
+
+    // A race for the last credits across batches with an expiry: never more spent than there is.
+    const left = (await getBalance(ws.id)).available;
+    const rush = await Promise.allSettled(Array.from({ length: 4 }, (_, i) => reserveCredits(ws.id, left - 1, `rush-${i}`)));
+    check(rush.filter((r) => r.status === "fulfilled").length === 1 && (await batchSum()) === 1, "concurrent reservations across batches: one wins and the batches still add up");
+
+    // The free allowance: once a month, from the month after the starter credits, not beside a paid plan.
+    const month = new Date().toISOString().slice(0, 7);
+    const monthly = () => prisma.creditEntry.findMany({ where: { workspaceId: ws.id, idempotencyKey: `monthly-grant:${month}` } });
+    check((await monthly()).length === 0, "no monthly credits in the month of the starter credits");
+    await prisma.creditEntry.updateMany({ where: { workspaceId: ws.id, idempotencyKey: "starter-grant" }, data: { createdAt: new Date(Date.now() - 40 * day) } });
+    const sub = await prisma.billingSubscription.create({ data: { workspaceId: ws.id, externalId: `sub-${ws.id}`, plan: "starter", interval: "monthly", status: "active" } });
+    await getBalance(ws.id);
+    check((await monthly()).length === 0, "a paid plan replaces the free allowance");
+    await prisma.billingSubscription.delete({ where: { id: sub.id } });
+    await Promise.all([getBalance(ws.id), getBalance(ws.id), getBalance(ws.id)]);
+    const granted = await monthly();
+    const free = (await creditHoldings(ws.id)).find((b) => b.note === "Monthly free credits");
+    check(granted.length === 1 && granted[0].amount === 25 && free?.expiresAt?.getUTCDate() === 1 && free.expiresAt > new Date(), "the month's 25 free credits are granted once and lapse at the end of the month");
+
+    const end = await getBalance(ws.id);
+    const endLedger = fold(await prisma.creditEntry.findMany({ where: { workspaceId: ws.id }, select: { kind: true, amount: true } }));
+    check(endLedger.available === end.available && endLedger.reserved === end.reserved && (await batchSum()) === end.available, "ledger, balance and batches agree at the end");
     // TD-17: a workspace with model usage must still be deletable; the finally below proves it.
     await prisma.modelCall.create({ data: { workspaceId: ws.id, purpose: "content_draft", provider: "check", model: "check" } });
   } finally {

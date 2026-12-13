@@ -107,12 +107,12 @@ export default async function BillingPage({
           {webhooks ? (
             <li>
               <span className="text-charcoal">Monthly credits.</span> A paid invoice grants that plan&apos;s cycle
-              allowance once per billing period. The ledger&apos;s one-time 50-credit starter grant is unchanged.
+              allowance once per billing period. They expire when that period ends and are spent before credits that last longer.
             </li>
           ) : (
             <li>
-              <span className="text-charcoal">Monthly credit grants.</span> The ledger still grants 50 credits once per
-              organization; no webhook secret is set, so a paid invoice grants nothing. Plan cycle allowances are
+              <span className="text-charcoal">Monthly credit grants.</span> No webhook secret is set, so a paid invoice
+              grants nothing. The free credits on the Credits page are separate. Plan cycle allowances are
               price-book targets, not enforced grants.
             </li>
           )}

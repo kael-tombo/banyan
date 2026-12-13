@@ -1,6 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { recordActivity } from "@/lib/activity";
+import { env } from "@/lib/env";
+import { log } from "@/lib/log";
+import { draw, giveBack, inSpendingOrder, monthOf, parseDraws, type Draw } from "./batches";
 import { budgetUsed, creditSummary, deltas, insufficientMessage, STARTER_GRANT, validAmount, type Balance, type CreditKind } from "./ledger";
 
 /**
@@ -12,6 +15,11 @@ import { budgetUsed, creditSummary, deltas, insufficientMessage, STARTER_GRANT, 
  * two 8-credit reservations against 10 credits, exactly one succeeds.
  * Entries are written once per idempotency key; repeating an operation
  * returns the original entry instead of charging again.
+ *
+ * Credits live in batches with their own expiry (US-061). Taking the lock
+ * also brings the account up to date: lapsed batches are expired and the
+ * month's free allowance is granted, so no caller ever sees or spends credits
+ * that are gone, whether or not the maintenance sweep has run.
  */
 
 export class InsufficientCreditsError extends Error {
@@ -50,7 +58,57 @@ async function lockAccount(tx: Tx, workspaceId: string): Promise<Balance> {
       : null;
     if (!orgAlreadyGranted) balance = await apply(tx, workspaceId, balance, "grant", STARTER_GRANT, "starter-grant", { note: "Starter credits" });
   }
+  const now = new Date();
+  balance = await reconcileBatches(tx, workspaceId, balance);
+  balance = await expireBatches(tx, workspaceId, balance, now);
+  return starter ? grantMonthly(tx, workspaceId, balance, starter.createdAt, now) : balance;
+}
+
+const openBatches = (tx: Tx, workspaceId: string) => tx.creditBatch.findMany({ where: { workspaceId, remaining: { gt: 0 } } });
+
+async function moveBatches(tx: Tx, draws: Draw[], direction: 1 | -1) {
+  for (const d of draws) await tx.creditBatch.update({ where: { id: d.batchId }, data: { remaining: { increment: direction * d.amount } } });
+}
+
+/**
+ * The ledger decides. Batches can only drift from it while a deploy runs old
+ * and new code side by side; the difference is corrected in the founder's
+ * favour (extra credits get no expiry) and logged.
+ */
+async function reconcileBatches(tx: Tx, workspaceId: string, balance: Balance): Promise<Balance> {
+  const batches = await openBatches(tx, workspaceId);
+  const drift = balance.available - batches.reduce((s, b) => s + b.remaining, 0);
+  if (drift > 0) await tx.creditBatch.create({ data: { workspaceId, note: "Credits granted earlier", amount: drift, remaining: drift } });
+  if (drift < 0) await moveBatches(tx, draw(batches, -drift) ?? [], -1);
+  if (drift !== 0) log("warn", "credits.batches_reconciled", { workspaceId, drift });
   return balance;
+}
+
+async function expireBatches(tx: Tx, workspaceId: string, balance: Balance, now: Date): Promise<Balance> {
+  const lapsed = await tx.creditBatch.findMany({ where: { workspaceId, remaining: { gt: 0 }, expiresAt: { lte: now } } });
+  for (const b of inSpendingOrder(lapsed)) {
+    // Normally once per batch. Credits that were on hold at the time come back later and lapse then, under their own key.
+    const earlier = await tx.creditEntry.count({ where: { workspaceId, kind: "expire", idempotencyKey: { startsWith: `expire:${b.id}` } } });
+    await tx.creditBatch.update({ where: { id: b.id }, data: { remaining: 0 } });
+    balance = await apply(tx, workspaceId, balance, "expire", b.remaining, `expire:${b.id}${earlier ? `:${earlier + 1}` : ""}`, { note: b.note });
+  }
+  return balance;
+}
+
+/**
+ * The free allowance (price book: 25 a month, no rollover). It goes to the one
+ * product per organization that got the starter credits, from the month after
+ * those, and not while a paid plan grants its own.
+ */
+async function grantMonthly(tx: Tx, workspaceId: string, balance: Balance, startedAt: Date, now: Date): Promise<Balance> {
+  const month = monthOf(now);
+  if (env.FREE_MONTHLY_CREDITS <= 0 || monthOf(startedAt).key >= month.key) return balance;
+  const key = `monthly-grant:${month.key}`;
+  if (await tx.creditEntry.findUnique({ where: { workspaceId_idempotencyKey: { workspaceId, idempotencyKey: key } }, select: { id: true } })) return balance;
+  const { organizationId } = await tx.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { organizationId: true } });
+  const paid = await tx.billingSubscription.count({ where: { status: { in: ["active", "trialing", "past_due"] }, workspace: { organizationId } } });
+  if (paid) return balance;
+  return apply(tx, workspaceId, balance, "grant", env.FREE_MONTHLY_CREDITS, key, { note: "Monthly free credits", expiresAt: month.endsAt });
 }
 
 async function apply(
@@ -60,11 +118,14 @@ async function apply(
   kind: CreditKind,
   amount: number,
   idempotencyKey: string,
-  extra: { reservationKey?: string; campaignId?: string | null; note?: string } = {},
+  extra: { reservationKey?: string; campaignId?: string | null; note?: string; expiresAt?: Date | null; draws?: Draw[] } = {},
 ): Promise<Balance> {
   if (!validAmount(kind, amount)) throw new Error(`Invalid ${kind} amount ${amount}`);
+  if (kind === "grant" || kind === "refund") {
+    await tx.creditBatch.create({ data: { workspaceId, note: extra.note ?? "", amount, remaining: amount, expiresAt: extra.expiresAt ?? null } });
+  }
   const entry = await tx.creditEntry.create({
-    data: { workspaceId, kind, amount, idempotencyKey, reservationKey: extra.reservationKey ?? null, campaignId: extra.campaignId ?? null, note: extra.note ?? "" },
+    data: { workspaceId, kind, amount, idempotencyKey, reservationKey: extra.reservationKey ?? null, campaignId: extra.campaignId ?? null, note: extra.note ?? "", draws: extra.draws ? JSON.stringify(extra.draws) : null },
   });
   // US-065: the entry and its audit event are written together or not at all.
   await recordActivity({
@@ -88,11 +149,12 @@ export async function getBalance(workspaceId: string): Promise<Balance> {
   return locked(workspaceId, async (_tx, balance) => balance);
 }
 
-export async function grantCredits(workspaceId: string, amount: number, key: string, note: string) {
+/** Add credits. Without `expiresAt` they never expire. */
+export async function grantCredits(workspaceId: string, amount: number, key: string, note: string, expiresAt: Date | null = null) {
   return locked(workspaceId, async (tx, balance) => {
     const existing = await tx.creditEntry.findUnique({ where: { workspaceId_idempotencyKey: { workspaceId, idempotencyKey: key } } });
     if (existing) return balance;
-    return apply(tx, workspaceId, balance, "grant", amount, key, { note });
+    return apply(tx, workspaceId, balance, "grant", amount, key, { note, expiresAt });
   });
 }
 
@@ -116,7 +178,10 @@ export async function reserveCredits(
       const used = budgetUsed(await tx.creditEntry.findMany({ where: { workspaceId, reservationKey: { startsWith: extra.budget.keyPrefix }, kind: { in: ["reserve", "release"] } }, select: { kind: true, amount: true } }));
       if (used + amount > extra.budget.limit) throw new BudgetExceededError(extra.budget.limit, used);
     }
-    return { reused: false, balance: await apply(tx, workspaceId, balance, "reserve", amount, key, { campaignId: extra.campaignId, note: extra.note, reservationKey: key }) };
+    const draws = draw(await openBatches(tx, workspaceId), amount);
+    if (!draws) throw new InsufficientCreditsError(amount, balance.available); // unreachable: batches equal the balance under this lock
+    await moveBatches(tx, draws, -1);
+    return { reused: false, balance: await apply(tx, workspaceId, balance, "reserve", amount, key, { campaignId: extra.campaignId, note: extra.note, reservationKey: key, draws }) };
   });
 }
 
@@ -138,6 +203,11 @@ export async function finalizeReservation(workspaceId: string, reservationKey: s
       remaining -= spend;
     }
     if (remaining > 0 && !entries.some((e) => e.kind === "release")) {
+      const back = giveBack(parseDraws(reserve.draws), remaining);
+      await moveBatches(tx, back, 1);
+      // A hold from before batches existed does not say where it came from: it comes back without an expiry.
+      const unknown = remaining - back.reduce((s, d) => s + d.amount, 0);
+      if (unknown > 0) await tx.creditBatch.create({ data: { workspaceId, note: "Unused credits returned", amount: unknown, remaining: unknown } });
       next = await apply(tx, workspaceId, next, "release", remaining, `${reservationKey}:release`, { reservationKey, campaignId: reserve.campaignId, note: "Unused credits returned" });
     }
     return next;
@@ -167,6 +237,29 @@ export async function releaseStaleReservations(now = new Date(), olderThanMs = S
     LIMIT 200`;
   for (const r of open) await finalizeReservation(r.workspaceId, r.reservationKey, 0);
   return { released: open.length };
+}
+
+/** Write the `expire` entries of every lapsed batch (daily duty of the sweep; opening the account does the same). */
+export async function expireDueCredits(now = new Date()): Promise<{ workspaces: number }> {
+  const due = await prisma.creditBatch.findMany({ where: { remaining: { gt: 0 }, expiresAt: { lte: now } }, distinct: ["workspaceId"], select: { workspaceId: true }, take: 200 });
+  let workspaces = 0;
+  for (const d of due) {
+    try {
+      await getBalance(d.workspaceId);
+      workspaces++;
+    } catch (err) {
+      log("error", "credits.expiry_failed", { workspaceId: d.workspaceId, error: (err as Error).message }); // the others still go; the next sweep retries
+    }
+  }
+  return { workspaces };
+}
+
+export type CreditHolding = { id: string; note: string; remaining: number; expiresAt: Date | null };
+
+/** What the available balance is made of, in the order it will be spent. */
+export async function creditHoldings(workspaceId: string): Promise<CreditHolding[]> {
+  const batches = await prisma.creditBatch.findMany({ where: { workspaceId, remaining: { gt: 0 } } });
+  return inSpendingOrder(batches).map(({ id, note, remaining, expiresAt }) => ({ id, note, remaining, expiresAt }));
 }
 
 /** Give back spent credits (for example after a provider-side failure). */
