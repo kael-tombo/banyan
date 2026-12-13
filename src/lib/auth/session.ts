@@ -1,13 +1,15 @@
 import crypto from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/db";
 import { env, isProd } from "@/lib/env";
 
 export const SESSION_COOKIE = "banyan_session";
 export const VISITOR_COOKIE = "banyan_vis";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+/** "Last active" is precise enough at this step, and a page with ten requests writes once. */
+const SEEN_EVERY_MS = 5 * 60_000;
 
-function hashToken(token: string): string {
+export function hashToken(token: string): string {
   // APP_SECRET binds tokens to this deployment (keyed hash). env.ts has
   // already validated it (64 hex chars) — fail-fast, no silent fallback.
   return crypto.createHmac("sha256", env.APP_SECRET).update(token).digest("hex");
@@ -16,7 +18,8 @@ function hashToken(token: string): string {
 export async function createSession(userId: string): Promise<{ token: string; expiresAt: Date }> {
   const token = crypto.randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-  await prisma.session.create({ data: { tokenHash: hashToken(token), userId, expiresAt } });
+  const userAgent = (await headers()).get("user-agent")?.slice(0, 300) ?? null;
+  await prisma.session.create({ data: { tokenHash: hashToken(token), userId, expiresAt, userAgent } });
   return { token, expiresAt };
 }
 
@@ -52,6 +55,9 @@ export async function getSessionUser(token: string | undefined) {
   if (session.expiresAt < new Date()) {
     await prisma.session.delete({ where: { id: session.id } }).catch(() => {});
     return null;
+  }
+  if (Date.now() - session.lastSeenAt.getTime() > SEEN_EVERY_MS) {
+    await prisma.session.updateMany({ where: { id: session.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
   }
   return session.user;
 }

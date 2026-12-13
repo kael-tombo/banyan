@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BanyanMark } from "@/components/BanyanMark";
+import { NotificationBell } from "@/components/NotificationBell";
+import type { NotificationView } from "@/lib/notifications/compose";
 import { CommandPalette } from "@/components/CommandPalette";
 import {
   NAV_GROUPS, SETTINGS_ITEM, findActiveDestination, attentionFor, type Attention, type NavItem,
@@ -38,6 +40,8 @@ type AppShellProps = {
   attention: Attention;
   /** Available credits (US-063), null when unknown. */
   credits?: number | null;
+  /** What needs this person (US-072). */
+  notifications: NotificationView[];
   children: React.ReactNode;
 };
 
@@ -130,6 +134,7 @@ export function AppShell({
   onboardingComplete,
   attention,
   credits = null,
+  notifications,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -359,6 +364,9 @@ export function AppShell({
                   <span className="text-charcoal-soft">waiting on you</span>
                 </Link>
               )}
+
+              {/* Keyed by product: another product's list must not be announced as new. */}
+              <NotificationBell key={workspace.id} initial={notifications} />
 
               <button
                 type="button"

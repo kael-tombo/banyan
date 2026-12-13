@@ -6,12 +6,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * like a provider-confirmed one.
  */
 
-vi.mock("@/lib/db", () => ({
-  prisma: {
+vi.mock("@/lib/db", () => {
+  const prisma = {
     contentItem: { findUnique: vi.fn(), update: vi.fn() },
     publication: { create: vi.fn() },
-  },
-}));
+    $transaction: (fn: (tx: unknown) => unknown) => fn(prisma),
+  };
+  return { prisma };
+});
 vi.mock("@/lib/activity", () => ({ recordActivity: vi.fn(async () => {}) }));
 vi.mock("@/lib/onboarding/progress", () => ({ markStage: vi.fn(async () => {}) }));
 vi.mock("@/lib/campaign/lifecycle-service", () => ({ syncCampaignLifecycle: vi.fn(async () => {}) }));

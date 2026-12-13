@@ -3,9 +3,9 @@
   "source": "scripts/backlog/stories-*.mjs",
   "totals": {
     "stories": 86,
-    "done": 62,
+    "done": 65,
     "ready": 2,
-    "backlog": 10,
+    "backlog": 7,
     "blocked": 1
   },
   "criticalPath": [
@@ -831,9 +831,9 @@
       "epic": "Authentication and account management",
       "code": "AUTH",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 3,
-      "wave": 1,
+      "wave": 0,
       "stage": "foundation",
       "stageName": "Foundation",
       "story": {
@@ -875,7 +875,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-12-14: Settings → Security changes the password (current one required, limited per account, other sessions and open reset links ended) and lists sessions by device with sign-out for one or all others. E2E: a revoked device gets 401 on its next request, another person's attempt gets 404, the old password stops working",
       "blocker": null
     },
     {
@@ -3624,9 +3624,9 @@
       "epic": "Security, reliability and operations",
       "code": "OPS",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 5,
-      "wave": 1,
+      "wave": 0,
       "stage": "foundation",
       "stageName": "Foundation",
       "story": {
@@ -3667,7 +3667,7 @@
         "external": "n/a",
         "retry": "no duplicate events on retry"
       },
-      "evidence": null,
+      "evidence": "2026-12-14: every credit ledger entry writes its audit event in the same transaction (scripts/credits-concurrency.ts: one event per entry, none on retry, a refund links its campaign and ledger entry); approvals, rejections and publishing outcomes are written with their event too. /app/activity/log filters by publishing, approvals and credits. Expiry is covered once US-061 adds it",
       "blocker": null
     },
     {
@@ -3991,9 +3991,9 @@
       "epic": "Notifications and user experience",
       "code": "OPS",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 5,
-      "wave": 1,
+      "wave": 0,
       "stage": "foundation",
       "stageName": "Foundation",
       "story": {
@@ -4035,7 +4035,7 @@
         "external": "n/a",
         "retry": "no duplicates on job retry"
       },
-      "evidence": null,
+      "evidence": "2026-12-14: a bell in the top bar lists drafts, strategies and steps waiting, failed posts, broken connections, low credits and finished website reads, each linking to the item, with a polite live region. Composed from current state, so a retried job cannot duplicate one and resolved ones disappear; what each person read is stored (tests/notifications.test.ts; scripts/failure-paths-check.ts: a failed post's notification links to it)",
       "blocker": null
     },
     {

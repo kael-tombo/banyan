@@ -10,7 +10,7 @@
  */
 import { prisma } from "@/lib/db";
 import { fold } from "@/lib/credits/ledger";
-import { getBalance, reserveCredits, finalizeReservation, InsufficientCreditsError, releaseStaleReservations, BudgetExceededError, creditsUsedBy } from "@/lib/credits/service";
+import { getBalance, reserveCredits, refundCredits, finalizeReservation, InsufficientCreditsError, releaseStaleReservations, BudgetExceededError, creditsUsedBy } from "@/lib/credits/service";
 import { draftHoldKey, goalDraftPrefix, settleDraftCredit, WORKFLOW_DRAFT_CREDITS } from "@/lib/credits/draft-charge";
 
 async function main() {
@@ -71,6 +71,15 @@ async function main() {
     // Another goal's drafts are not counted against this budget.
     const other = await reserveCredits(ws.id, 1, draftHoldKey("goal-b", "t1", 1), { budget: { keyPrefix: goalDraftPrefix("goal-b"), limit: 1 } }).then(() => true, () => false);
     check(other, "one goal's spending does not count against another goal's budget");
+    // US-065: a refund's audit event links the campaign and the ledger entry; a retry writes neither again.
+    const campaign = await prisma.campaign.create({ data: { workspaceId: ws.id, name: "Refunded", objective: "o", targetAudience: "t", keyMessage: "k", cta: "c", successMetric: "s" } });
+    for (let i = 0; i < 2; i++) await refundCredits(ws.id, 2, "refund-1", { campaignId: campaign.id, note: "Provider failure" });
+    const refund = await prisma.creditEntry.findFirstOrThrow({ where: { workspaceId: ws.id, kind: "refund" } });
+    const events = await prisma.activityEvent.findMany({ where: { workspaceId: ws.id, type: "credit" } });
+    const refundEvents = events.filter((e) => e.meta.includes(refund.id));
+    check(refundEvents.length === 1 && JSON.parse(refundEvents[0].meta).campaignId === campaign.id, "a refund has one audit event, linking its campaign and ledger entry");
+    check(events.length === (await prisma.creditEntry.count({ where: { workspaceId: ws.id } })), "every ledger entry has exactly one audit event");
+
     const after = await getBalance(ws.id);
     const ledgerAfter = fold(await prisma.creditEntry.findMany({ where: { workspaceId: ws.id }, select: { kind: true, amount: true } }));
     check(ledgerAfter.available === after.available && ledgerAfter.reserved === after.reserved, "the balance still equals the ledger after budgeted holds");

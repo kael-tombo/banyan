@@ -3,6 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireWorkspaceServer } from "@/lib/workspace";
 import { Card, PageHeader } from "@/components/ui";
+import { formatInZone } from "@/lib/time-zone";
 import { getBalance } from "@/lib/credits/service";
 import { fold, KIND_LABEL, PRICING, type CreditKind } from "@/lib/credits/ledger";
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: "Credits" };
 export const dynamic = "force-dynamic";
 
 /** Credits and their full history (US-063). Every number is the sum of the ledger. */
-export default async function CreditsPage() {
+export default async function CreditsPage({ searchParams }: { searchParams: Promise<{ entry?: string }> }) {
   const ctx = await requireWorkspaceServer();
   const wid = ctx.workspace.id;
   const balance = await getBalance(wid);
@@ -18,6 +19,12 @@ export default async function CreditsPage() {
     prisma.creditEntry.findMany({ where: { workspaceId: wid }, orderBy: { createdAt: "desc" }, take: 200 }),
     prisma.campaign.findMany({ where: { workspaceId: wid }, select: { id: true, name: true } }),
   ]);
+  // A link from the audit log may point at an entry older than the ones listed.
+  const { entry: linked } = await searchParams;
+  if (linked && !entries.some((e) => e.id === linked)) {
+    const older = await prisma.creditEntry.findFirst({ where: { id: linked, workspaceId: wid } });
+    if (older) entries.push(older);
+  }
   const campaignName = new Map(campaigns.map((c) => [c.id, c.name]));
   const all = await prisma.creditEntry.findMany({ where: { workspaceId: wid }, select: { kind: true, amount: true } });
   const check = fold(all);
@@ -71,8 +78,8 @@ export default async function CreditsPage() {
                 </thead>
                 <tbody className="divide-y divide-bark/[0.06]">
                   {entries.map((e) => (
-                    <tr key={e.id}>
-                      <td className="whitespace-nowrap py-2.5 pr-3 text-xs text-muted">{e.createdAt.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</td>
+                    <tr key={e.id} id={`entry-${e.id}`} className={`scroll-mt-20 ${e.id === linked ? "bg-forest/[0.06]" : ""}`}>
+                      <td className="whitespace-nowrap py-2.5 pr-3 text-xs text-muted">{formatInZone(e.createdAt, ctx.workspace.timeZone)}</td>
                       <td className="py-2.5 pr-3 text-charcoal">{KIND_LABEL[e.kind as CreditKind] ?? e.kind}<span className="block text-xs text-muted">{e.note}</span></td>
                       <td className="py-2.5 pr-3 text-[13px]">
                         {e.campaignId ? (

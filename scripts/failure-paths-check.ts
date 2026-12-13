@@ -77,6 +77,7 @@ async function main() {
   const { startAnalysis, getAnalysis } = await import("@/lib/product/analysis-runner");
   const { routeComplete } = await import("@/lib/model/router");
   const { attemptPublication, executePublication, processDueSchedule } = await import("@/lib/publishing/publish");
+  const { getNotifications, markNotificationsRead } = await import("@/lib/notifications/service");
   const { describePublication } = await import("@/lib/publishing/plain-state");
   const { getBalance, reserveCredits, InsufficientCreditsError } = await import("@/lib/credits/service");
 
@@ -89,6 +90,7 @@ async function main() {
 
   const stamp = Date.now();
   const user = await prisma.user.create({ data: { email: `failures-${stamp}@check.local`, name: "Failure Check", emailVerifiedAt: new Date() } });
+  const bystander = await prisma.user.create({ data: { email: `failures-b-${stamp}@check.local`, name: "Second Person" } });
   const slugs = [`failures-${stamp}`, `failures-other-${stamp}`];
   const [ws, other] = await Promise.all(
     slugs.map((slug) => prisma.workspace.create({ data: { name: slug, slug, organization: { create: { name: slug, slug } } } })),
@@ -145,6 +147,15 @@ async function main() {
     const revoked = await publish("Revoked");
     check(revoked.pub.status === "failed" && revoked.pub.attempts === 1 && revoked.content === "failed", "fails at once, without pointless retries");
     check(revoked.plain.next.kind === "reconnect", "the founder is told to reconnect the account", revoked.plain.label);
+
+    const note = async (userId = user.id) => (await getNotifications(ws, userId)).filter((n) => n.key === `failed:${revoked.item.id}`);
+    const [first] = await note();
+    check(first?.unread === true && first.href === `/app/content/${revoked.item.id}`, "a notification links to the failed post (US-072)", first?.title);
+    await markNotificationsRead(ws, user.id, [first.key, "made-up-key"]);
+    check((await note())[0]?.unread === false && (await note(bystander.id))[0]?.unread === true, "reading it is remembered, for that person only");
+    check((await prisma.notificationRead.count({ where: { workspaceId: ws.id } })) === 1, "only real notifications are stored as read");
+    const log = await prisma.activityEvent.findMany({ where: { workspaceId: ws.id, meta: { contains: revoked.item.id } }, orderBy: { createdAt: "asc" } });
+    check(log.map((e) => e.type).join() === "publication_attempt,publication_failed", "the audit log holds the attempt and its result (US-065)", log.map((e) => e.type).join());
 
     scenario("Unsupported format");
     mode = "unsupported";
@@ -214,7 +225,7 @@ async function main() {
   } finally {
     await prisma.workspace.deleteMany({ where: { id: { in: [ws.id, other.id] } } });
     await prisma.organization.deleteMany({ where: { slug: { in: slugs } } });
-    await prisma.user.delete({ where: { id: user.id } });
+    await prisma.user.deleteMany({ where: { id: { in: [user.id, bystander.id] } } });
     await prisma.$disconnect();
     server.closeAllConnections();
     server.close();

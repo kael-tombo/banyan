@@ -340,7 +340,7 @@ export const storiesB = [
     evidence: "2026-11/12: src/lib/log.ts (logLine, redact, REDACTED); tests/hardening.test.ts covers secret-named fields at any depth, secret-looking values under innocent keys, redacted database URLs and error messages; docs/mvp-blockers/10 marks redacted JSON logs done",
   },
   {
-    id: "US-065", epic: "Security, reliability and operations", code: "OPS", priority: "P1", status: "Backlog", sprint: 5,
+    id: "US-065", epic: "Security, reliability and operations", code: "OPS", priority: "P1", status: "Done", evidence: "2026-12-14: every credit ledger entry writes its audit event in the same transaction (scripts/credits-concurrency.ts: one event per entry, none on retry, a refund links its campaign and ledger entry); approvals, rejections and publishing outcomes are written with their event too. /app/activity/log filters by publishing, approvals and credits. Expiry is covered once US-061 adds it", sprint: 5,
     title: "Audit every publishing and credit operation",
     as: "operator", want: "an audit event for every publish, approval and credit movement", so: "any question about money or posts has an answer",
     context: "ActivityEvent exists; coverage of credit operations is new.",
@@ -432,7 +432,7 @@ export const storiesB = [
 
   // ───────────────────────── NOTIF and UX ─────────────────────────
   {
-    id: "US-072", epic: "Notifications and user experience", code: "OPS", priority: "P1", status: "Backlog", sprint: 5,
+    id: "US-072", epic: "Notifications and user experience", code: "OPS", priority: "P1", status: "Done", evidence: "2026-12-14: a bell in the top bar lists drafts, strategies and steps waiting, failed posts, broken connections, low credits and finished website reads, each linking to the item, with a polite live region. Composed from current state, so a retried job cannot duplicate one and resolved ones disappear; what each person read is stored (tests/notifications.test.ts; scripts/failure-paths-check.ts: a failed post's notification links to it)", sprint: 5,
     title: "In-app notifications for what needs me",
     as: "founder", want: "a notification when something waits on me or fails", so: "I act on time",
     context: "Attention counts exist in the shell; there is no notification list.",

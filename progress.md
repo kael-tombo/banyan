@@ -243,3 +243,14 @@ Found in the founder-journey run: with `AGENT_RUNTIME=platform`, every agent run
 
 **Added**
 - `scripts/failure-paths-check.ts` in CI: every mandatory failure scenario, with the stored state and the founder's message.
+
+## Account security, notifications and the audit log (US-015, US-065, US-072, 2026-12-14)
+
+**Added**
+- Settings → Security: change the password, see where the account is signed in, sign out one device or all others.
+- A notification bell: what waits on the founder and what went wrong, each linking to the item.
+- An audit log at /app/activity/log: every approval, publication and credit movement, linked to its post, campaign and ledger entry.
+
+**Fixed**
+- Approving a draft now covers exactly the text that was checked. If it changed or was decided in between, the approval is refused instead of applying to copy nobody reviewed.
+- A publishing outcome and its log entry are one write, so a crash cannot leave one without the other.

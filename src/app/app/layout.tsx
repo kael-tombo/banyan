@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getSessionUser, readSessionToken } from "@/lib/auth/session";
 import { AppShell } from "@/components/AppShell";
+import { closableGate, getNotifications } from "@/lib/notifications/service";
 import { cookies } from "next/headers";
 import { ACTIVE_PRODUCT_COOKIE, accessibleProducts, pickActiveProduct } from "@/lib/products";
 import { orgCan } from "@/lib/organizations";
@@ -35,19 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     prisma.contentItem.count({
       where: { workspaceId: membership.workspace.id, status: "ready_for_review" },
     }),
-    // A gate counts once it can actually be closed: while its cycle still has drafts to
-    // review, those drafts are the decisions (Approvals shows the gate as "opens once…").
-    prisma.agentTask.count({
-      where: {
-        workspaceId: membership.workspace.id,
-        type: "approval_gate",
-        status: "waiting_approval",
-        OR: [
-          { goalId: null },
-          { goal: { is: { campaigns: { none: { items: { some: { status: { in: ["ready_for_review", "rejected"] } } } } } } } },
-        ],
-      },
-    }),
+    prisma.agentTask.count({ where: closableGate(membership.workspace.id) }),
     prisma.strategy.count({ where: { workspaceId: membership.workspace.id, status: "proposed" } }),
   ]);
   // Problems the agents cannot fix themselves: posts that did not go out, and connections that broke.
@@ -63,6 +52,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? (await pendingSpotChecks(membership.workspace.id).catch(() => [])).length
     : 0;
 
+  const notifications = await getNotifications(membership.workspace, user.id).catch(() => []);
   const credits = await getBalance(membership.workspace.id).catch(() => null);
 
   return (
@@ -78,6 +68,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       onboardingComplete={Boolean(user.onboardingCompletedAt || membership.workspace.profile)}
       attention={{ approvals: awaitingContent + awaitingGates + awaitingStrategy, failedPosts, brokenConnections, spotChecks }}
       credits={credits?.available ?? null}
+      notifications={notifications}
     >
       {verificationRequired(user) && <VerifyEmailBanner email={user.email} />}
       {children}

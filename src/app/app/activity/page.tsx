@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireWorkspaceServer } from "@/lib/workspace";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { Badge, Card, LinkButton, PageHeader } from "@/components/ui";
 import { AGENT_ROLES, computeAgentTeam, timeAgo } from "@/lib/growth-loop";
 import {
   activityRows,
@@ -127,7 +127,12 @@ export default async function ActivityPage({
       <PageHeader
         title="Agent Activity"
         description="See what the agents are doing, why, and what needs your decision. Everything here is the recorded audit trail — statuses are states, not moods."
-        actions={<ActivityControls paused={pause.paused} pausedLabel={pause.label} />}
+        actions={
+          <div className="flex flex-wrap items-start gap-2">
+            <LinkButton href="/app/activity/log" variant="secondary" size="sm">Audit log</LinkButton>
+            <ActivityControls paused={pause.paused} pausedLabel={pause.label} />
+          </div>
+        }
       />
 
       {/* ————— Approval queue ————— */}

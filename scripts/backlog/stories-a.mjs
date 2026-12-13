@@ -192,7 +192,7 @@ export const storiesA = [
     evidence: "scripts/e2e-acceptance.sh: login, wrong credentials, brute force, logout, session invalidated (42/42, 2026-11-01)",
   },
   {
-    id: "US-015", epic: "Authentication and account management", code: "AUTH", priority: "P1", status: "Backlog", sprint: 3,
+    id: "US-015", epic: "Authentication and account management", code: "AUTH", priority: "P1", status: "Done", evidence: "2026-12-14: Settings → Security changes the password (current one required, limited per account, other sessions and open reset links ended) and lists sessions by device with sign-out for one or all others. E2E: a revoked device gets 401 on its next request, another person's attempt gets 404, the old password stops working", sprint: 3,
     title: "Manage my account and sessions",
     as: "user", want: "to change my password and sign out other devices", so: "I stay in control of account security",
     context: "Settings page exists without password change or session management.",

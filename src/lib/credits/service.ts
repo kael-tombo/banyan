@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { budgetUsed, deltas, insufficientMessage, STARTER_GRANT, validAmount, type Balance, type CreditKind } from "./ledger";
+import { recordActivity } from "@/lib/activity";
+import { budgetUsed, creditSummary, deltas, insufficientMessage, STARTER_GRANT, validAmount, type Balance, type CreditKind } from "./ledger";
 
 /**
  * Credit operations — US-055, US-056, US-062.
@@ -62,9 +63,17 @@ async function apply(
   extra: { reservationKey?: string; campaignId?: string | null; note?: string } = {},
 ): Promise<Balance> {
   if (!validAmount(kind, amount)) throw new Error(`Invalid ${kind} amount ${amount}`);
-  await tx.creditEntry.create({
+  const entry = await tx.creditEntry.create({
     data: { workspaceId, kind, amount, idempotencyKey, reservationKey: extra.reservationKey ?? null, campaignId: extra.campaignId ?? null, note: extra.note ?? "" },
   });
+  // US-065: the entry and its audit event are written together or not at all.
+  await recordActivity({
+    workspaceId,
+    type: "credit",
+    actorType: "system",
+    summary: creditSummary(kind, amount, extra.note ?? ""),
+    meta: { creditEntryId: entry.id, kind, amount, ...(extra.campaignId ? { campaignId: extra.campaignId } : {}) },
+  }, tx);
   const d = deltas(kind, amount);
   const next = { available: balance.available + d.available, reserved: balance.reserved + d.reserved };
   await tx.creditAccount.update({ where: { workspaceId }, data: next });

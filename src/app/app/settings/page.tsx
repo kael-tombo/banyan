@@ -7,6 +7,10 @@ import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { settingsProviders } from "@/lib/auth/oauth/server";
 import { isProviderId } from "@/lib/auth/oauth/providers";
+import { listSessions } from "@/lib/auth/account-security";
+import { readSessionToken } from "@/lib/auth/session";
+import { formatDayInZone } from "@/lib/time-zone";
+import { Security } from "./security";
 import { SignInMethods, type LinkedAccount } from "./sign-in-methods";
 import { AssistantTokens } from "./assistant-tokens";
 import { listApiTokens } from "@/lib/api-tokens";
@@ -21,6 +25,8 @@ export default async function SettingsPage() {
   const ctx = await requireWorkspaceServer();
   const channels = JSON.parse(ctx.profile?.channels || "[]") as string[];
   const linked = await prisma.oAuthAccount.findMany({ where: { userId: ctx.user.id }, orderBy: { createdAt: "asc" } });
+  const sessions = await listSessions(ctx.user.id, (await readSessionToken()) ?? "");
+  const day = (iso: string) => formatDayInZone(new Date(iso), ctx.workspace.timeZone);
   const accounts: LinkedAccount[] = linked.flatMap((a) =>
     isProviderId(a.provider) ? [{ id: a.id, provider: a.provider, email: a.email, displayName: a.displayName, lastUsedAt: a.lastUsedAt?.toISOString() ?? null }] : [],
   );
@@ -36,6 +42,7 @@ export default async function SettingsPage() {
       <nav aria-label="Settings sections" className="mb-6 flex flex-wrap gap-x-4 gap-y-2 border-b border-bark/10 pb-3 text-[13px]">
         {[
           ["#account", "Account"],
+          ["#security", "Security"],
           ["#workspace", "Workspace"],
           ["#email", "Email"],
           ["#assistant", "AI assistant"],
@@ -105,6 +112,14 @@ export default async function SettingsPage() {
       <Suspense>
         <SignInMethods hasPassword={Boolean(ctx.user.passwordHash)} accounts={accounts} providers={settingsProviders(accounts.map((a) => a.provider))} />
       </Suspense>
+
+      <Card className="mt-6 scroll-mt-20" id="security">
+        <h2 className="mb-4 font-medium text-charcoal">Security</h2>
+        <Security
+          hasPassword={Boolean(ctx.user.passwordHash)}
+          sessions={sessions.map((s) => ({ id: s.id, device: s.device, current: s.current, signedIn: day(s.createdAt), lastSeen: s.current ? "now" : day(s.lastSeenAt) }))}
+        />
+      </Card>
 
       <Card className="mt-6 scroll-mt-20" id="email">
         <h2 className="mb-2 font-medium text-charcoal">Email</h2>

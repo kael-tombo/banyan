@@ -28,6 +28,7 @@ model User {
   attributedCampaignId  String?
   attributedSource      String?
   sessions              Session[]
+  notificationReads     NotificationRead[]
   apiTokens             ApiToken[]
   organizationMembers   OrganizationMember[]
   oauthAccounts         OAuthAccount[]
@@ -109,12 +110,29 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+  // US-015: refreshed at most every few minutes; the user agent is for recognising a device, not for security.
+  lastSeenAt DateTime @default(now())
+  userAgent  String?
 
   @@index([userId])
 }
 
+/// US-072: what one person has read. Notifications themselves are composed from current state.
+model NotificationRead {
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  key         String
+  readAt      DateTime  @default(now())
+
+  @@id([userId, workspaceId, key])
+  @@index([workspaceId])
+}
+
 model Workspace {
   id        String   @id @default(cuid())
+  notificationReads NotificationRead[]
   // ADR-005: a workspace is one product of an organization.
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)

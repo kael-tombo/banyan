@@ -29,6 +29,21 @@ export const KIND_LABEL: Record<CreditKind, string> = {
   adjust: "Adjusted",
 };
 
+/** The audit log's sentence for a ledger entry (US-065). */
+export function creditSummary(kind: CreditKind, amount: number, note: string): string {
+  const n = `${Math.abs(amount)} credit${Math.abs(amount) === 1 ? "" : "s"}`;
+  const what: Record<CreditKind, string> = {
+    grant: `${n} added`,
+    reserve: `${n} held`,
+    settle: `${n} spent`,
+    release: `${n} returned`,
+    refund: `${n} refunded`,
+    expire: `${n} expired`,
+    adjust: `${n} ${amount < 0 ? "removed" : "added"} by a correction`,
+  };
+  return `${what[kind]}${note ? `: ${note.replace(/[.\s]+$/, "")}` : ""}.`;
+}
+
 export type Balance = { available: number; reserved: number };
 
 export function deltas(kind: CreditKind, amount: number): Balance {

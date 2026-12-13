@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
 export type ActivityType =
@@ -37,8 +38,11 @@ export type ActivityType =
   // Organizations and products (ADR-005)
   | "organization"
   // An agent run that stopped before finishing: its budget, its deadline, or a failure (R4)
-  | "agent_incident";
+  | "agent_incident"
+  // Every credit ledger entry (US-065), written with the entry itself
+  | "credit";
 
+/** Pass the transaction as `db` when the event must exist exactly when the change does (US-065). */
 export async function recordActivity(input: {
   workspaceId: string;
   type: ActivityType;
@@ -46,8 +50,8 @@ export async function recordActivity(input: {
   actorSummary?: string | null;
   summary: string;
   meta?: Record<string, unknown>;
-}) {
-  return prisma.activityEvent.create({
+}, db: Prisma.TransactionClient = prisma) {
+  return db.activityEvent.create({
     data: {
       workspaceId: input.workspaceId,
       type: input.type,

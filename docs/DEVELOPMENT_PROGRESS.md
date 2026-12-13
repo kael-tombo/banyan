@@ -8,7 +8,7 @@ says how. Story definitions: [USER_STORIES.md](USER_STORIES.md), anchored to the
 ## Current status (2026-12-12)
 
 The backlog was unified and re-anchored on 2026-12-12: 86 stories, every one mapped to a stage of the STRATEGY.md §7
-journey, 62 Done with evidence, statuses refreshed from the code and CI (see
+journey, 65 Done with evidence, statuses refreshed from the code and CI (see
 [VISION_STORY_MAP.md](VISION_STORY_MAP.md)). Onboarding was reviewed story-by-story against the code: the epic now
 holds 11 stories including the 360° cycle-first onboarding (US-084), the market read (US-085) and the trend radar
 (US-086). The multi-product (BOS) backlog from the God-mode brief is anchored by

@@ -22,6 +22,10 @@ const EXEMPT: Record<string, string> = {
   "webhooks/socialflow": "HMAC-signed by SocialFlow Lite, no user; only makes Banyan re-read SocialFlow",
   "email/unsubscribe": "signed one-click unsubscribe link (RFC 8058); can only turn one optional email off",
   "account/email-preferences": "your own email preferences",
+  "account/password": "your own password; needs the current one",
+  "account/sessions": "signs out your own other sessions",
+  "account/sessions/[id]": "signs out one of your own sessions",
+  "notifications": "marks notifications read for yourself only; every role may",
 };
 
 function routeFiles(dir: string): string[] {

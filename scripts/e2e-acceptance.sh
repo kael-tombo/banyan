@@ -438,6 +438,37 @@ hdr() {
 }
 req GET /app/settings "$JAR1";         check "$STATUS" 200 "settings page loads"
 contains "$BODY" "Sign-in methods" "settings lists sign-in methods"
+contains "$BODY" "Where you are signed in" "settings lists sessions"
+
+# US-072 / US-065: notifications and the audit log.
+req GET /api/notifications "$JAR1";    check "$STATUS" 200 "notifications load"
+req POST /api/notifications "$JAR1" '{"all":true}'
+                                       check "$STATUS" 200 "notifications are marked read"
+case "$BODY" in *'"unread":true'*) bad "nothing is unread afterwards" "${BODY:0:300}" ;; *) ok "nothing is unread afterwards" ;; esac
+req GET "/app/activity/log?show=credits" "$JAR1"
+                                       check "$STATUS" 200 "audit log loads"
+                                       contains "$BODY" "Starter credits" "audit log shows credit movements"
+                                       contains "$BODY" "/app/credits?entry=" "a credit event links its ledger entry"
+
+# US-015: a second session is revoked and is signed out on its next request.
+JAR4=/tmp/e2e-jar4.txt; rm -f "$JAR4"
+LOGIN4="{\"email\":\"$U1\",\"password\":\"e2e-password-1\"}"
+req POST /api/auth/login "$JAR4" "$LOGIN4"; check "$STATUS" 200 "second device signs in"
+req GET /api/account/sessions "$JAR1"
+OTHER=$(printf '%s' "$BODY" | jget '.sessions.find(s=>!s.current).id')
+MINE=$(printf '%s' "$BODY" | jget '.sessions.find(s=>s.current).id')
+req DELETE "/api/account/sessions/$OTHER" "$JAR2"; check "$STATUS" 404 "another person cannot revoke it"
+req DELETE "/api/account/sessions/$MINE" "$JAR1";  check "$STATUS" 409 "the current session is not revoked by mistake"
+req DELETE "/api/account/sessions/$OTHER" "$JAR1"; check "$STATUS" 200 "the other session is revoked"
+req GET /api/goals "$JAR4";            check "$STATUS" 401 "the revoked device is signed out on its next request"
+req POST /api/auth/login "$JAR4" "$LOGIN4"
+req POST /api/account/password "$JAR1" '{"currentPassword":"not-it","newPassword":"e2e-password-2"}'
+                                       check "$STATUS" 400 "wrong current password is refused"
+req POST /api/account/password "$JAR1" '{"currentPassword":"e2e-password-1","newPassword":"e2e-password-2"}'
+                                       check "$STATUS" 200 "password changes"
+req GET /api/goals "$JAR4";            check "$STATUS" 401 "changing the password signs out other devices"
+req GET /api/goals "$JAR1";            check "$STATUS" 200 "this device stays signed in"
+req POST /api/auth/login "$JAR4" "$LOGIN4"; check "$STATUS" 401 "the old password no longer works"
 JARO=/tmp/e2e-jar-oauth.txt; rm -f "$JARO" /tmp/e2e-empty-jar.txt
 req GET /login "$JARO"
 case "$BODY" in
