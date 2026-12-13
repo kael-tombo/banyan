@@ -287,6 +287,12 @@ req PUT /api/onboarding "$JAR3" '{"stage":"preferences","data":{"channels":["x",
                                        check "$STATUS" 200 "distribution preferences saved"
 req PUT /api/onboarding "$JAR3" '{"stage":"preferences","data":{"postsPerWeek":{"linkedin":3}}}'
 contains "$BODY" '"formats":["insight","founder_story"]' "preferences left out of a save are kept"
+# US-026: the brand voice, with the rules every draft follows.
+req PATCH /api/profile "$JAR3" '{"brandVoice":{"tone":"direct, warm, dry, bold","language":"English"}}'
+                                       check "$STATUS" 400 "a fourth tone is refused"
+req PATCH /api/profile "$JAR3" '{"brandVoice":{"tone":"direct, warm","language":"English","avoid":"blockchain-powered","dos":"Open with the problem","donts":"Mention competitors","guidelines":"Write like we talk."}}'
+                                       check "$STATUS" 200 "brand voice and messaging rules saved"
+req GET /app/workspace "$JAR3";        contains "$BODY" "Write like we talk." "the Workspace page shows the brand voice"
 req GET /app/workspace "$JAR3";        contains "$BODY" "Distribution preferences" "the Workspace page shows the preferences"
 req POST /api/strategies "$JAR3" '{}'
                                        check "$STATUS" 201 "strategy generated from the approved profile"

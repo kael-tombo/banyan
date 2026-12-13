@@ -3,8 +3,8 @@
   "source": "scripts/backlog/stories-*.mjs",
   "totals": {
     "stories": 86,
-    "done": 67,
-    "ready": 2,
+    "done": 71,
+    "ready": 1,
     "backlog": 5,
     "blocked": 1
   },
@@ -1447,9 +1447,9 @@
       "epic": "User onboarding",
       "code": "ONB",
       "priority": "P1",
-      "status": "Review",
+      "status": "Done",
       "sprint": 3,
-      "wave": 1,
+      "wave": 0,
       "stage": 2,
       "stageName": "Stage 2 — Understand",
       "story": {
@@ -1491,7 +1491,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": "2026-11/12: brandVoice { tone, language, themes, avoid, cta, approvalPreference } is stored per workspace (wizard voice step, workspace form, onboarding 360 reads tone from the site) and wired into generation: the content prompt carries tone/language/themes/'Topics to avoid'/CTA (src/lib/ai/generate.ts contextText), and the avoid list feeds the banned-term checks at draft and approval time (src/lib/mcp/tools.ts, approvals page; tests/content-checks.test.ts) — the AC (banned word flagged) passes. Remaining: structured messaging do/don't lists, a guidelines text field, and the 'pick up to 3 tones' constraint (tracked as BOS-018 brand studio)",
+      "evidence": "2026-12-14: one brand voice schema and reader (src/lib/brand-voice.ts): up to three tones, language, banned words and claims, always/never lists, guidelines, themes and call to action. Asked in onboarding in short form and editable in full on the Workspace page. Every writer receives the rules (drafts from a strategy, workflow drafts, the editor, the writer agent); a draft that contains a banned term is flagged before review and again at approval (tests/brand-voice.test.ts, tests/content-checks.test.ts; E2E: a fourth tone is refused, the rules are saved and shown)",
       "blocker": null
     },
     {
@@ -2702,9 +2702,9 @@
       "epic": "Campaign management",
       "code": "CAMP",
       "priority": "P1",
-      "status": "Review",
+      "status": "Done",
       "sprint": 5,
-      "wave": 1,
+      "wave": 0,
       "stage": 7,
       "stageName": "Stage 7 — Execute",
       "story": {
@@ -2750,7 +2750,7 @@
         "external": "n/a",
         "retry": "queued job after pause is a no-op"
       },
-      "evidence": "2026-11-01: pause/resume/cancel on the lifecycle (resume returns to the paused-from state and re-derives); a paused or cancelled campaign holds its publications: the executor exits before claiming, nothing changes and no attempt is counted, and the maintenance sweep picks due items up after resume (holdsPublishing, unit-tested). E2E covers pause/resume and the draft block. Remaining: an end-to-end run of a held scheduled publication (export mode creates none) and credit release on cancel (US-056)",
+      "evidence": "2026-12-14: pause, resume and cancel on the lifecycle. scripts/failure-paths-check.ts against Postgres and a stand-in SocialFlow: a due post in a paused campaign is not sent and counts no attempt, then goes out once after resume; cancelling returns scheduled posts to Approved and off the calendar; cancelling while drafts are being written stops after the current draft and returns the held credits. A retry of a run that failed before its first draft holds credits again (it used to write drafts for free)",
       "blocker": null
     },
     {
@@ -3780,9 +3780,9 @@
       "epic": "Security, reliability and operations",
       "code": "OPS",
       "priority": "P1",
-      "status": "Review",
+      "status": "Done",
       "sprint": 6,
-      "wave": 1,
+      "wave": 0,
       "stage": "foundation",
       "stageName": "Foundation",
       "story": {
@@ -3827,7 +3827,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": "2026-11/12: scripts/backup.sh and scripts/restore.sh with npm run db:backup / db:restore exist; docs/mvp-blockers/10 marks the scripts done. Remaining: DOCKER_DEPLOYMENT.md §6 still documents the manual pg_dump path 'until the backup scripts land' and off-box backup scheduling is unconfigured",
+      "evidence": "2026-12-14: scripts/backup.sh and scripts/restore.sh, with the runbook in docs/DOCKER_DEPLOYMENT.md section 6. npm run db:drill backs up one throwaway stack, restores into an empty one and compares every row of all 41 tables; it runs in CI. Copying backups off the host needs the operator's own storage and is documented with an example",
       "blocker": null
     },
     {
@@ -3890,9 +3890,9 @@
       "epic": "Security, reliability and operations",
       "code": "OPS",
       "priority": "P2",
-      "status": "Ready",
+      "status": "Done",
       "sprint": 6,
-      "wave": 1,
+      "wave": 0,
       "stage": "foundation",
       "stageName": "Foundation",
       "story": {
@@ -3932,7 +3932,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-12-14: VascularTree, its geometry and test, WorkflowFlow, Sparkline and the unused dark form variant are deleted, with every style rule and animation no page uses: globals.css went from 1,028 to about 370 lines. Checked by the production build, the founder journey and screenshots of the landing page before and after",
       "blocker": null
     },
     {

@@ -335,7 +335,8 @@ export const storiesA = [
     evidence: "2026-11-01: named failure codes with one-sentence next steps (unit, E2E unreachable). 2026-11/12: the failure state IS rendered — /app/product shows the error with 'Try again' (retry) and 'Describe it yourself' (focuses the manual profile fields) (src/app/app/product/review.tsx), and the cycle intake returns the founder to the URL step with the reason plus 'start from scratch' (src/app/app/cycles/new/cycle-intake-form.tsx); BOS-017 lists analysis failures as passing",
   },
   {
-    id: "US-026", epic: "User onboarding", code: "ONB", priority: "P1", status: "Review", sprint: 3,
+    id: "US-026", epic: "User onboarding", code: "ONB", priority: "P1", status: "Done", sprint: 3,
+    evidence: "2026-12-14: one brand voice schema and reader (src/lib/brand-voice.ts): up to three tones, language, banned words and claims, always/never lists, guidelines, themes and call to action. Asked in onboarding in short form and editable in full on the Workspace page. Every writer receives the rules (drafts from a strategy, workflow drafts, the editor, the writer agent); a draft that contains a banned term is flagged before review and again at approval (tests/brand-voice.test.ts, tests/content-checks.test.ts; E2E: a fourth tone is refused, the rules are saved and shown)",
     title: "Set my brand identity",
     as: "founder", want: "to set tone, language, messaging preferences and things never to say", so: "every draft sounds like my brand",
     context: "A 'voice' step exists; the brief adds language, restrictions and guidelines.",
@@ -345,7 +346,6 @@ export const storiesA = [
     deps: { stories: ["US-018"], optional: [], external: [], infra: [], api: [] },
     impl: { frontend: "Brand stage", backend: "PUT /api/onboarding stage=brand", database: "BrandProfile(workspaceId, tones, language, dos, donts, bannedTerms, guidelines)", integration: "None", jobs: "None" },
     tests: { happy: "save brand", validation: "too many tones rejected", authorization: "scoped", external: "n/a", retry: "n/a" },
-    evidence: "2026-11/12: brandVoice { tone, language, themes, avoid, cta, approvalPreference } is stored per workspace (wizard voice step, workspace form, onboarding 360 reads tone from the site) and wired into generation: the content prompt carries tone/language/themes/'Topics to avoid'/CTA (src/lib/ai/generate.ts contextText), and the avoid list feeds the banned-term checks at draft and approval time (src/lib/mcp/tools.ts, approvals page; tests/content-checks.test.ts) — the AC (banned word flagged) passes. Remaining: structured messaging do/don't lists, a guidelines text field, and the 'pick up to 3 tones' constraint (tracked as BOS-018 brand studio)",
   },
 
   // ───────────────────────── SF — SocialFlow.ai and distribution ─────────────────────────

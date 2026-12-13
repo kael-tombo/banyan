@@ -1,6 +1,6 @@
 # Technical Debt Register
 
-> Statuses checked against the code on 2026-11-07. Open items: TD-08 (partly), TD-09, TD-10, TD-11, TD-12 (vendor), TD-14, TD-16, TD-19, TD-20 to TD-28 (onboarding 360, added 2026-11-07), and the nested zod 3 under `@opencode/sdk` noted in TD-18.
+> Statuses checked against the code on 2026-11-07. Open items: TD-08 (partly), TD-09, TD-11, TD-12 (vendor), TD-14, TD-16, TD-19, TD-20 to TD-28 (onboarding 360, added 2026-11-07), and the nested zod 3 under `@opencode/sdk` noted in TD-18.
 
 Recorded 2026-11-01 during the Phase 0 audit. Severity: **High** blocks the MVP or risks data/money · **Medium**
 hurts reliability or operations · **Low** cleanup.
@@ -16,7 +16,7 @@ hurts reliability or operations · **Low** cleanup.
 | TD-07 | Untrusted page text enters prompts without explicit isolation | High (security) | Prompt-injection risk from crawled websites | US-024 · ✅ **Resolved**: `src/lib/ai/untrusted.ts` sanitises, flags and fences crawled text |
 | TD-08 | Text `console.*` logging | Medium | Hard to search; secrets redaction not centralised | US-064 · **Mostly resolved**: redacted JSON logs in `src/lib/log.ts`; two `console.warn` calls remain (queue enqueue, rate-limit fallback) |
 | TD-09 | Global npm `legacy-peer-deps=true` silently dropped `vite` | Low | Test runner failed to install | **Fixed** in this branch (explicit devDependency) |
-| TD-10 | Unused landing components (`LivingTree`, `VascularTree`, `WorkflowFlow`, `branches`, `Sparkline`) | Low | Dead code, larger review surface | US-070 |
+| TD-10 | Unused landing components (`LivingTree`, `VascularTree`, `WorkflowFlow`, `branches`, `Sparkline`) | Low | Dead code, larger review surface | US-070 · ✅ **Resolved** 2026-12-14, with the styles only they used |
 | TD-11 | About 37 uppercase-tracked labels across individual app pages | Low | Visual inconsistency after the studio redesign | US-071 |
 | TD-12 | No email delivery capability | High | Blocks email verification and password recovery | US-010, US-011, US-012 · **Built, needs a vendor**: outbox, verification, recovery and digests (`src/lib/email/`); set `SMTP_URL` (blocker 06) |
 | TD-13 | No funnel metric definitions | Medium | The brief's activation and time-to-value metrics cannot be reported | US-057, US-058 · ✅ **Resolved**: `src/lib/activation.ts`, `npm run report:activation` |

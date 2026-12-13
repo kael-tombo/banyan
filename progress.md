@@ -265,3 +265,17 @@ Found in the founder-journey run: with `AGENT_RUNTIME=platform`, every agent run
 
 **Changed**
 - Credits from a paid invoice lapse when the paid period ends, as the price book says. Credits granted before this release keep no expiry.
+
+## Pausing, brand rules, a restore drill and dead code (US-048, US-026, US-068, US-070, 2026-12-14)
+
+**Fixed**
+- **Free drafts after a failed run.** When a drafting run stopped before its first draft, retrying reused the hold that had already been returned, so the drafts were written without charge or balance check.
+- Cancelling a campaign left its scheduled posts on the calendar for good. They now go back to Approved.
+- Pausing or cancelling a campaign while drafts are being written now stops the run and returns the unused credits.
+
+**Added**
+- Brand voice on the Workspace page: up to three tones, banned words, always/never rules and guidelines. Until now it could only be set during onboarding.
+- `npm run db:drill` proves a backup restores completely, and runs in CI.
+
+**Removed**
+- Unused landing components and about 650 lines of styles nothing used.

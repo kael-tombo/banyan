@@ -112,8 +112,9 @@ export const storiesB = [
     tests: { happy: "render each lifecycle state", validation: "n/a", authorization: "foreign campaign 404", external: "n/a", retry: "n/a" },
   },
   {
-    id: "US-048", epic: "Campaign management", code: "CAMP", priority: "P1", status: "Review",
-    evidence: "2026-11-01: pause/resume/cancel on the lifecycle (resume returns to the paused-from state and re-derives); a paused or cancelled campaign holds its publications: the executor exits before claiming, nothing changes and no attempt is counted, and the maintenance sweep picks due items up after resume (holdsPublishing, unit-tested). E2E covers pause/resume and the draft block. Remaining: an end-to-end run of a held scheduled publication (export mode creates none) and credit release on cancel (US-056)", sprint: 5,
+    id: "US-048", epic: "Campaign management", code: "CAMP", priority: "P1", status: "Done",
+    evidence: "2026-12-14: pause, resume and cancel on the lifecycle. scripts/failure-paths-check.ts against Postgres and a stand-in SocialFlow: a due post in a paused campaign is not sent and counts no attempt, then goes out once after resume; cancelling returns scheduled posts to Approved and off the calendar; cancelling while drafts are being written stops after the current draft and returns the held credits. A retry of a run that failed before its first draft holds credits again (it used to write drafts for free)",
+    sprint: 5,
     title: "Pause, resume or cancel a campaign",
     as: "founder", want: "to stop a campaign safely", so: "nothing goes out when circumstances change",
     context: "Brief: support pause, resume, cancellation per business rules.",
@@ -379,7 +380,8 @@ export const storiesB = [
     evidence: "2026-11/12: .github/workflows/ci.yml runs 'Dependency audit (fails on critical; known highs are TD-18/TD-19)' with npm audit --omit=dev --audit-level=critical; criticals cleared (commits e.g. 'Pin cross-spawn to 7.1.2 to clear a new critical advisory'); two highs logged as TD-18/19 in docs/mvp-blockers/10",
   },
   {
-    id: "US-068", epic: "Security, reliability and operations", code: "OPS", priority: "P1", status: "Review", sprint: 6,
+    id: "US-068", epic: "Security, reliability and operations", code: "OPS", priority: "P1", status: "Done", sprint: 6,
+    evidence: "2026-12-14: scripts/backup.sh and scripts/restore.sh, with the runbook in docs/DOCKER_DEPLOYMENT.md section 6. npm run db:drill backs up one throwaway stack, restores into an empty one and compares every row of all 41 tables; it runs in CI. Copying backups off the host needs the operator's own storage and is documented with an example",
     title: "Backup and restore runbook",
     as: "operator", want: "a tested way to back up and restore Postgres", so: "a bad day is not a lost business",
     context: "Persistent volumes exist; no backup procedure.",
@@ -389,7 +391,6 @@ export const storiesB = [
     deps: { stories: ["US-001"], optional: [], external: [], infra: ["Postgres"], api: [] },
     impl: { frontend: "None", backend: "scripts/backup.sh, scripts/restore.sh", database: "pg_dump format", integration: "None", jobs: "None" },
     tests: { happy: "backup → restore → login", validation: "corrupt file refused", authorization: "n/a", external: "n/a", retry: "n/a" },
-    evidence: "2026-11/12: scripts/backup.sh and scripts/restore.sh with npm run db:backup / db:restore exist; docs/mvp-blockers/10 marks the scripts done. Remaining: DOCKER_DEPLOYMENT.md §6 still documents the manual pg_dump path 'until the backup scripts land' and off-box backup scheduling is unconfigured",
   },
   {
     id: "US-069", epic: "Security, reliability and operations", code: "OPS", priority: "P1", status: "Done", sprint: 4,
@@ -407,7 +408,8 @@ export const storiesB = [
 
   // ───────────────────────── Cleanup ─────────────────────────
   {
-    id: "US-070", epic: "Security, reliability and operations", code: "OPS", priority: "P2", status: "Ready", sprint: 6,
+    id: "US-070", epic: "Security, reliability and operations", code: "OPS", priority: "P2", status: "Done", sprint: 6,
+    evidence: "2026-12-14: VascularTree, its geometry and test, WorkflowFlow, Sparkline and the unused dark form variant are deleted, with every style rule and animation no page uses: globals.css went from 1,028 to about 370 lines. Checked by the production build, the founder journey and screenshots of the landing page before and after",
     title: "Remove dead landing components",
     as: "engineer", want: "unused components deleted", so: "the codebase is smaller and easier to review",
     context: "TD-10. LivingTree and branches were already deleted with the Postiz removal (US-028).",

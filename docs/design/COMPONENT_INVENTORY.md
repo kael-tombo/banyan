@@ -38,7 +38,6 @@ would be nice to have.
 | Component | Path | State |
 | --- | --- | --- |
 | HeroCycle | `src/components/landing/HeroCycle.tsx` | Complete |
-| VascularTree | `src/components/landing/VascularTree.tsx` | Complete: canvas hero, static fallback, reduced motion |
 | CycleWalkthrough | `src/components/landing/CycleWalkthrough.tsx` | Complete: seven-stage scroll narrative |
 | CycleRecord | `src/components/landing/CycleRecord.tsx` | Complete |
 | BuildPlanForm | `src/components/landing/BuildPlanForm.tsx` | Complete: URL intake CTA |
@@ -53,7 +52,7 @@ would be nice to have.
 | CommandChat | `src/components/CommandChat.tsx` | Complete: persisted conversation, proposals |
 | PublicationState | `src/components/PublicationState.tsx` | Complete: status vocabulary |
 | ProductSwitcher / OpenProduct | `src/app/app/organization/open-product.tsx` | Complete |
-| Sparkline / VisitsChart | `src/components/Sparkline.tsx`, `VisitsChart.tsx` | Complete: real series, true zeros |
+| VisitsChart | `src/components/VisitsChart.tsx` | Complete: real series, true zeros |
 | ProviderLogo | `src/components/ProviderLogo.tsx` | Complete |
 | AccountEmailForms | `src/components/AccountEmailForms.tsx` | Complete |
 | AuthForm | `src/components/AuthForm.tsx` | Complete |
