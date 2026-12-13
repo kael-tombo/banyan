@@ -1,6 +1,7 @@
 // Renders the Banyan MVP backlog from scripts/backlog/stories-*.mjs into:
 //   docs/user-stories.json, docs/USER_STORIES.md, docs/USER_STORY_DEPENDENCIES.md,
-//   docs/ACCEPTANCE_CRITERIA.md, docs/IMPLEMENTATION_ROADMAP.md, docs/SPRINT_PLAN.md
+//   docs/ACCEPTANCE_CRITERIA.md, docs/IMPLEMENTATION_ROADMAP.md, docs/SPRINT_PLAN.md,
+//   docs/VISION_STORY_MAP.md
 // Usage: node scripts/backlog/render.mjs [--check]
 // --check validates only (non-zero exit on problems) and writes nothing.
 
@@ -17,6 +18,65 @@ const checkOnly = process.argv.includes("--check");
 const stories = [...storiesA, ...storiesB].sort((a, b) => a.id.localeCompare(b.id));
 const byId = new Map(stories.map((s) => [s.id, s]));
 
+// ───────────── Journey-stage traceability (STRATEGY.md §7) ─────────────
+// Every story anchors to one stage of the founder journey in STRATEGY.md §7,
+// to "foundation" (platform work every stage stands on), or to "end-to-end"
+// (suites that span the whole journey). The map is checked: every story must
+// be anchored and every journey stage must have at least one story.
+const FOUNDATION = "foundation";
+const END_TO_END = "end-to-end";
+const journeyStages = [
+  { n: 1, name: "Ship / intake", what: "The founder provides a product URL or update; Banyan fetches what is public and labels each fact by provenance." },
+  { n: 2, name: "Understand", what: "The founder reviews the snapshot and answers one question: what should this cycle produce? Objective, metric and audience follow." },
+  { n: 3, name: "Strategize", what: "Positioning and three channel bets with reasoning and confidence; the founder approves the strategy." },
+  { n: 4, name: "Plan", what: "One cycle plan: three formats, two live channels + one manual, cadence, dependencies and one success metric." },
+  { n: 5, name: "Create", what: "A LinkedIn post, an X thread and a short-video script in the founder's voice; every revision preserved." },
+  { n: 6, name: "Approve", what: "The per-asset human gate: server-side, recorded, reset by any edit." },
+  { n: 7, name: "Execute", what: "Publish through a real integration, or record the manual path with a live URL; blocked states visible and retryable." },
+  { n: 8, name: "Measure", what: "First-party visits and signups, with limitations named; nothing invented, nothing estimated into the gaps." },
+  { n: 9, name: "Learn / propose", what: "One evidence-backed next move and a proposed next cycle — the loop closes." },
+];
+const STAGES = {
+  // Foundation — platform work every journey stage stands on
+  "US-001": FOUNDATION, "US-002": FOUNDATION, "US-003": FOUNDATION, "US-004": FOUNDATION, "US-005": FOUNDATION,
+  "US-006": FOUNDATION, "US-007": FOUNDATION, "US-008": FOUNDATION, "US-009": FOUNDATION, "US-010": FOUNDATION,
+  "US-011": FOUNDATION, "US-012": FOUNDATION, "US-013": FOUNDATION, "US-014": FOUNDATION, "US-015": FOUNDATION,
+  "US-016": FOUNDATION, "US-017": FOUNDATION, "US-045": FOUNDATION, "US-055": FOUNDATION, "US-056": FOUNDATION,
+  "US-061": FOUNDATION, "US-062": FOUNDATION, "US-063": FOUNDATION, "US-064": FOUNDATION, "US-065": FOUNDATION,
+  "US-066": FOUNDATION, "US-067": FOUNDATION, "US-068": FOUNDATION, "US-070": FOUNDATION, "US-071": FOUNDATION,
+  "US-072": FOUNDATION, "US-073": FOUNDATION, "US-076": FOUNDATION, "US-077": FOUNDATION, "US-080": FOUNDATION,
+  "US-081": FOUNDATION, "US-083": FOUNDATION,
+  // 1 — Ship / intake
+  "US-018": 1, "US-019": 1, "US-021": 1, "US-084": 1,
+  // 2 — Understand
+  "US-020": 2, "US-022": 2, "US-023": 2, "US-024": 2, "US-025": 2, "US-026": 2, "US-085": 2, "US-086": 2,
+  // 3 — Strategize
+  "US-040": 3, "US-042": 3, "US-043": 3,
+  // 4 — Plan
+  "US-039": 4, "US-046": 4,
+  // 5 — Create
+  "US-044": 5, "US-050": 5, "US-054": 5,
+  // 6 — Approve
+  "US-051": 6, "US-052": 6,
+  // 7 — Execute
+  "US-027": 7, "US-028": 7, "US-029": 7, "US-030": 7, "US-031": 7, "US-032": 7, "US-033": 7, "US-034": 7,
+  "US-035": 7, "US-036": 7, "US-037": 7, "US-038": 7, "US-041": 7, "US-047": 7, "US-048": 7, "US-049": 7,
+  "US-053": 7, "US-069": 7,
+  // 8 — Measure
+  "US-057": 8, "US-058": 8, "US-060": 8,
+  // 9 — Learn / propose
+  "US-059": 9, "US-078": 9, "US-079": 9, "US-082": 9,
+  // End-to-end suites
+  "US-074": END_TO_END, "US-075": END_TO_END,
+};
+const stageOf = (id) => STAGES[id];
+const stageName = (id) => {
+  const st = STAGES[id];
+  if (st === FOUNDATION) return "Foundation";
+  if (st === END_TO_END) return "End-to-end (spans the journey)";
+  return `Stage ${st} — ${journeyStages[st - 1].name}`;
+};
+
 // ───────────── Validation ─────────────
 const problems = [];
 const seen = new Set();
@@ -32,6 +92,12 @@ for (const s of stories) {
   if (s.status === "Blocked" && !s.blocker) problems.push(`${s.id}: Blocked without blocker`);
   for (const d of [...s.deps.stories, ...s.deps.optional]) if (!byId.has(d)) problems.push(`${s.id}: unknown dependency ${d}`);
   if (!s.ac.every((a) => /^Given .+, When .+, Then .+/.test(a))) problems.push(`${s.id}: acceptance criteria must be Given/When/Then`);
+  if (!(s.id in STAGES)) problems.push(`${s.id}: missing journey-stage anchor (add it to STAGES in render.mjs)`);
+}
+
+// Journey coverage: every stage of STRATEGY.md §7 must have at least one story.
+for (const st of journeyStages) {
+  if (!stories.some((s) => STAGES[s.id] === st.n)) problems.push(`journey stage ${st.n} (${st.name}) has no story`);
 }
 
 // Cycle check + topological depth (wave) over mandatory dependencies.
@@ -99,6 +165,7 @@ const json = {
   criticalPath,
   stories: stories.map((s) => ({
     id: s.id, title: s.title, epic: s.epic, code: s.code, priority: s.priority, status: s.status, sprint: s.sprint, wave: depth.get(s.id),
+    stage: STAGES[s.id], stageName: stageName(s.id),
     story: { as: s.as, want: s.want, so: s.so }, businessContext: s.context,
     functionalRequirements: s.fr, nonFunctionalRequirements: s.nfr, acceptanceCriteria: s.ac,
     dependencies: s.deps, technicalImplementation: s.impl, testScenarios: s.tests,
@@ -117,6 +184,7 @@ function storyMd(s) {
 Epic: ${s.epic}
 Priority: ${s.priority}
 Status: ${s.status}${s.blocker ? `\nBlocker: ${s.blocker}` : ""}${s.evidence ? `\nEvidence: ${s.evidence}` : ""}
+Journey stage: ${stageName(s.id)} ([VISION_STORY_MAP.md](VISION_STORY_MAP.md))
 Planned sprint: ${s.sprint === 0 ? "already delivered" : s.sprint} · Dependency wave: ${depth.get(s.id)}
 
 ## User Story
@@ -170,13 +238,13 @@ ${["Implementation complete", "Unit tests pass", "Integration tests pass", "Acce
 `;
 }
 const storiesMd =
-  header("User Stories", `${summary}\n\nStories marked **Done** were already delivered before the MVP brief and are verified by the evidence shown. Stories marked **Blocked** depend on a SocialFlow.ai capability that does not exist yet ([SOCIALFLOW_INTEGRATION_AUDIT.md](SOCIALFLOW_INTEGRATION_AUDIT.md)).`) +
+  header("User Stories", `${summary}\n\nStories marked **Done** are verified by the evidence shown. Every story anchors to a stage of the founder journey in [STRATEGY.md §7](../STRATEGY.md) — see [VISION_STORY_MAP.md](VISION_STORY_MAP.md). Stories marked **Blocked** depend on an external capability that does not exist yet ([SOCIALFLOW_INTEGRATION_AUDIT.md](SOCIALFLOW_INTEGRATION_AUDIT.md)).`) +
   epics.map((e) => `- **${e}**: ${stories.filter((s) => s.epic === e).map((s) => link(s.id)).join(", ")}`).join("\n") +
   "\n\n---\n\n" +
   stories.map(storyMd).join("\n---\n\n");
 
 // ───────────── USER_STORY_DEPENDENCIES.md ─────────────
-const codes = ["INF", "AUTH", "ONB", "PROFILE", "SF", "AI", "CONTENT", "CAMP", "BILL", "ANALYTICS", "OPS"];
+const codes = ["INF", "AUTH", "ONB", "PROFILE", "SF", "AI", "CONTENT", "CAMP", "BILL", "ANALYTICS", "ORG", "OPS"];
 const waves = [...new Set([...depth.values()])].sort((a, b) => a - b);
 const mermaid = [
   "```mermaid",
@@ -227,7 +295,7 @@ const phaseOf = (s) => {
     INF: "Phase 2 — Infrastructure", OPS: "Phase 9 — Hardening", AUTH: "Phase 3 — Authentication and onboarding",
     ONB: "Phase 3 — Authentication and onboarding", PROFILE: "Phase 4 — Product intelligence", SF: "Phase 5 — SocialFlow.ai integration",
     AI: "Phase 6 — Strategy and content", CONTENT: "Phase 6 — Strategy and content", CAMP: "Phase 7 — Campaign execution",
-    BILL: "Phase 8 — Credits and analytics", ANALYTICS: "Phase 8 — Credits and analytics",
+    BILL: "Phase 8 — Credits and analytics", ANALYTICS: "Phase 8 — Credits and analytics", ORG: "Phase 3 — Authentication and onboarding",
   }[s.code];
 };
 const phaseOverride = { "US-007": "Phase 2 — Infrastructure", "US-009": "Phase 2 — Infrastructure", "US-064": "Phase 2 — Infrastructure", "US-040": "Phase 6 — Strategy and content", "US-041": "Phase 7 — Campaign execution", "US-072": "Phase 7 — Campaign execution", "US-076": "Phase 8 — Credits and analytics", "US-069": "Phase 7 — Campaign execution", "US-065": "Phase 8 — Credits and analytics", "US-073": "Phase 9 — Hardening" };
@@ -254,6 +322,7 @@ const sprintGoals = {
   4: "Content and campaigns: generation, lifecycle, distribution, first publication; funnel events",
   5: "Credits, notifications, metrics; SocialFlow.ai stories if its API appears",
   6: "Hardening and release: end-to-end and failure suites in Docker, backups, cleanup",
+  7: "Built after the backlog froze: cycle report, billing, supervised autonomy, multi-product, 360° onboarding",
 };
 const sprintMd =
   header("Sprint Plan", `${summary}\n\nTwo-week sprints. Planned order respects every blocking dependency (validated by the generator). Blocked stories are planned where they would land if SocialFlow.ai ships its API in time; they do not hold up any other story.`) +
@@ -262,10 +331,75 @@ const sprintMd =
     return `## ${n === 0 ? "Delivered" : `Sprint ${n}`} — ${sprintGoals[n] ?? ""}\n\n| Story | Code | Priority | Status |\n| --- | --- | --- | --- |\n${ss.map((s) => `| ${link(s.id)} ${s.title} | ${s.code} | ${s.priority} | ${s.status} |`).join("\n")}\n\n${n === 0 ? "" : `P0 in sprint: ${ss.filter((s) => s.priority === "P0").length} · total: ${ss.length}\n`}`;
   }).join("\n");
 
+// ───────────── VISION_STORY_MAP.md ─────────────
+const storyRow = (s) => `| [${s.id}](USER_STORIES.md#${s.id.toLowerCase()}) ${s.title} | ${s.priority} | ${s.status} |`;
+const stageTable = (ss, emptyNote) =>
+  ss.length
+    ? `| Story | Priority | Status |\n| --- | --- | --- |\n${ss.sort((a, b) => a.priority.localeCompare(b.priority) || a.id.localeCompare(b.id)).map(storyRow).join("\n")}`
+    : emptyNote;
+const doneIn = (st) => stories.filter((s) => STAGES[s.id] === st && s.status === "Done").length;
+const notDoneP0 = stories.filter((s) => s.priority === "P0" && s.status !== "Done").map((s) => s.id);
+const stageSections = journeyStages
+  .map((st) => {
+    const ss = stories.filter((s) => STAGES[s.id] === st.n);
+    const done = ss.filter((s) => s.status === "Done");
+    return `## Stage ${st.n} — ${st.name}
+
+${st.what}
+
+Done here: ${done.length} of ${ss.length} stories.
+
+${stageTable(ss, "_No story anchors here — the map validation fails._")}`;
+  })
+  .join("\n\n");
+const foundationStories = stories.filter((s) => STAGES[s.id] === FOUNDATION);
+const e2eStories = stories.filter((s) => STAGES[s.id] === END_TO_END);
+const visionMapMd =
+  header(
+    "Vision → Story Map",
+    `${summary}\n\nThe traceability spine: [vision.md](../vision.md) and [STRATEGY.md](../STRATEGY.md) define the goal; STRATEGY.md §7 defines the nine-stage founder journey; every user story anchors to one stage (or to foundation / end-to-end suites) and carries Given/When/Then acceptance criteria verified by the evidence column. This file is generated and validated — a story without an anchor, or a stage without a story, fails \`render.mjs --check\`.\n\n**The promise being traced (STRATEGY.md §3):** *Ship one update. Get one complete distribution cycle: strategy, three channel-native assets, your approval, real publishing, measured results, and the next move.*`
+  ) +
+  `## How development stays story-driven, end to end
+
+1. **Goal first.** New work starts from [vision.md](../vision.md) and [STRATEGY.md](../STRATEGY.md) — if it does not serve the cycle, it waits.
+2. **Story second.** Add or update the story in \`scripts/backlog/stories-*.mjs\` with its journey-stage anchor, Given/When/Then acceptance criteria and dependency list. \`Done\` requires an evidence string naming the test or run that proved it.
+3. **Build third.** Implement to the story's functional requirements; never start a story before its blocking dependencies are \`Done\`.
+4. **Verify fourth.** Unit/integration tests per the test scenarios, the CI founder journey, then \`node scripts/backlog/render.mjs --check\` and \`node scripts/backlog/render.mjs\` to regenerate this file and the backlog docs.
+
+## The journey and its stories
+
+${stageSections}
+
+## Foundation — platform work every stage stands on
+
+${stageTable(foundationStories, "_No foundation stories._")}
+
+## End-to-end suites — they span the whole journey
+
+${stageTable(e2eStories, "_No end-to-end suites._")}
+
+## Coverage read-out
+
+| Journey stage | Stories | Done |
+| --- | --- | --- |
+${journeyStages.map((st) => `| ${st.n} — ${st.name} | ${stories.filter((s) => STAGES[s.id] === st.n).length} | ${doneIn(st.n)} |`).join("\n")}
+| Foundation | ${foundationStories.length} | ${doneIn(FOUNDATION)} |
+| End-to-end | ${e2eStories.length} | ${doneIn(END_TO_END)} |
+
+**P0 stories not yet Done:** ${notDoneP0.length ? notDoneP0.map(link).join(", ") : "none — every P0 story is verified."}
+
+**External blockers** are listed in [USER_STORY_DEPENDENCIES.md](USER_STORY_DEPENDENCIES.md) and
+[docs/mvp-blockers/README.md](mvp-blockers/README.md). The multi-product (BOS) backlog from the God-mode brief is
+anchored by [US-083](USER_STORIES.md#us-083) and lives in detail in
+[user-stories/MULTI_PRODUCT_BACKLOG.md](user-stories/MULTI_PRODUCT_BACKLOG.md) and
+[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+`;
+
 writeFileSync(docs("user-stories.json"), JSON.stringify(json, null, 2) + "\n");
 writeFileSync(docs("USER_STORIES.md"), storiesMd);
 writeFileSync(docs("USER_STORY_DEPENDENCIES.md"), depsMd);
 writeFileSync(docs("ACCEPTANCE_CRITERIA.md"), acMd);
 writeFileSync(docs("IMPLEMENTATION_ROADMAP.md"), roadmapMd);
 writeFileSync(docs("SPRINT_PLAN.md"), sprintMd);
+writeFileSync(docs("VISION_STORY_MAP.md"), visionMapMd);
 console.log(`Rendered ${stories.length} stories. Critical path (${criticalPath.length}): ${criticalPath.join(" → ")}`);

@@ -4,6 +4,10 @@ Master progress file required by the brief (§20). Backlog: [user-stories/MULTI_
 · Phase 0: [architecture/MULTI_PRODUCT_PHASE0.md](architecture/MULTI_PRODUCT_PHASE0.md) · Decision: ADR-005 in
 [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md).
 
+> **2026-12-12:** the unified generated backlog ([USER_STORIES.md](USER_STORIES.md) →
+> [VISION_STORY_MAP.md](VISION_STORY_MAP.md)) is the status source of truth; this file is the per-story detail of
+> the multi-product work behind anchor story [US-083](USER_STORIES.md#us-083).
+
 **Backlog totals:** 72 stories — 24 DONE · 12 REVIEW · 6 IN_PROGRESS · 20 READY · 10 BLOCKED (external: email,
 payments, SocialFlow media and analytics, research provider, real social accounts).
 
