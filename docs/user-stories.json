@@ -3,9 +3,9 @@
   "source": "scripts/backlog/stories-*.mjs",
   "totals": {
     "stories": 86,
-    "done": 65,
+    "done": 67,
     "ready": 2,
-    "backlog": 7,
+    "backlog": 5,
     "blocked": 1
   },
   "criticalPath": [
@@ -2183,9 +2183,9 @@
       "epic": "User onboarding",
       "code": "ONB",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 3,
-      "wave": 1,
+      "wave": 0,
       "stage": 4,
       "stageName": "Stage 4 — Plan",
       "story": {
@@ -2193,7 +2193,7 @@
         "want": "to choose objectives, platforms, frequency, formats and audience focus",
         "so": "the first strategy matches how I want to show up"
       },
-      "businessContext": "Objective and channels are chosen in the cycle-first onboarding (US-084 step 4) and in the detailed wizard. Frequency, formats and audience focus are not captured anywhere yet.",
+      "businessContext": "Objective and channels are chosen in the cycle-first onboarding (US-084 step 4) and in the detailed wizard. Frequency, formats and audience focus are stored beside them on the profile.",
       "functionalRequirements": [
         "Objective (awareness, signups, activation, feedback)",
         "Platforms",
@@ -2231,7 +2231,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-12-14: PUT /api/onboarding stage=preferences saves platforms, posts per week per channel (1 to 7), formats and one of the profile's audiences; onboarding asks for platforms and cadence, the Workspace page for all of it (src/lib/strategy/preferences.ts, ProductProfile.distribution). Strategy generation applies the cadence and formats whatever the model answers, with prompt strategy.v2 and in the template (tests/strategy.test.ts; E2E: 3 posts a week on LinkedIn is what the strategy proposes, 8 is refused). An approved profile stays approved. No article format: Banyan does not write articles yet",
       "blocker": null
     },
     {
@@ -3406,9 +3406,9 @@
       "epic": "Credits and billing",
       "code": "BILL",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 5,
-      "wave": 1,
+      "wave": 0,
       "stage": "foundation",
       "stageName": "Foundation",
       "story": {
@@ -3455,7 +3455,7 @@
         "external": "n/a",
         "retry": "expiry re-run no-op"
       },
-      "evidence": null,
+      "evidence": "2026-12-14: every grant is a CreditBatch with its own expiry or none, spent soonest expiry first; an unused hold returns to its batch. 25 free credits a month (FREE_MONTHLY_CREDITS) lapse at month end, plan credits at the end of the paid period, operator grants take --expires. Lapsed batches are written off by the sweep and whenever the account is opened. scripts/credits-concurrency.ts on Postgres: a batch expiring with 3 left writes one expire entry of 3 under concurrent runs, and ledger, balance and batches agree throughout. Expiry dates on /app/credits and a notification seven days before (tests/credit-batches.test.ts, tests/billing-webhook.test.ts)",
       "blocker": null
     },
     {
@@ -3563,7 +3563,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": "2026-11-01: /app/credits shows available, held and spent from the ledger, the history with each entry linked to its campaign, and how pricing works; available credits in the top bar (red under 5); GET /api/credits. Expiring-soon waits for US-061 batches",
+      "evidence": "2026-11-01: /app/credits shows available, held and spent from the ledger, the history with each entry linked to its campaign, and how pricing works; available credits in the top bar (red under 5); GET /api/credits. What expires when is listed since US-061",
       "blocker": null
     },
     {

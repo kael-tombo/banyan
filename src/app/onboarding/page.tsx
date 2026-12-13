@@ -11,6 +11,8 @@ import { ExploreFirst } from "./explore-first";
 import { BanyanMark } from "@/components/BanyanMark";
 import CycleIntakeForm from "@/app/app/cycles/new/cycle-intake-form";
 import { intakeFromSavedProfile } from "@/lib/product/intake-profile";
+import { preferredChannels } from "@/lib/strategy/facts";
+import { readPreferences } from "@/lib/strategy/preferences";
 import { savedScan } from "@/lib/research/runner";
 
 export const metadata: Metadata = { title: "Your first cycle" };
@@ -86,6 +88,7 @@ export default async function OnboardingPage({
         audience: { audience: profile?.audience ?? "", pain: "", outcome: "", geography: "" },
         goal: { goal: profile?.goal ?? "first_users", goalTarget: profile?.goalTarget ?? null, goalMetric: profile?.goalMetric ?? "" },
         channels: JSON.parse(profile?.channels || '["x"]'),
+        postsPerWeek: readPreferences(profile?.distribution, { channels: preferredChannels(profile?.channels) }).postsPerWeek,
         voice: JSON.parse(profile?.brandVoice || '{"tone":"direct, plain-spoken","language":"English","approvalPreference":"manual_everything"}'),
       }}
       workspaceName={workspace?.name ?? "Your workspace"}

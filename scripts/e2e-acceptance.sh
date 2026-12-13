@@ -277,10 +277,22 @@ contains "$BODY" '"approvedAt":null' "the new version needs approving again"
 
 # US-042: a structured strategy, only from an approved profile.
 # The founder rewrote every analysis field, so the profile is their own words and needs no extra approval.
+# US-039: the founder decides the cadence first; it changes neither the profile version nor its approval.
+req PUT /api/onboarding "$JAR3" '{"stage":"preferences","data":{"postsPerWeek":{"linkedin":8}}}'
+                                       check "$STATUS" 400 "8 posts per week refused"
+contains "$BODY" "between 1 and 7" "the refusal says which cadence is possible"
+req PUT /api/onboarding "$JAR3" '{"stage":"preferences","data":{"audienceFocus":"Someone else entirely"}}'
+                                       check "$STATUS" 422 "an audience outside the profile is refused"
+req PUT /api/onboarding "$JAR3" '{"stage":"preferences","data":{"channels":["x","linkedin"],"postsPerWeek":{"linkedin":3},"formats":["insight","founder_story"]}}'
+                                       check "$STATUS" 200 "distribution preferences saved"
+req PUT /api/onboarding "$JAR3" '{"stage":"preferences","data":{"postsPerWeek":{"linkedin":3}}}'
+contains "$BODY" '"formats":["insight","founder_story"]' "preferences left out of a save are kept"
+req GET /app/workspace "$JAR3";        contains "$BODY" "Distribution preferences" "the Workspace page shows the preferences"
 req POST /api/strategies "$JAR3" '{}'
                                        check "$STATUS" 201 "strategy generated from the approved profile"
 SID=$(printf '%s' "$BODY" | jget '.strategy.id')
 contains "$BODY" '"profileVersion":2' "strategy records the profile version it came from"
+contains "$BODY" '"channel":"linkedin","posts_per_week":3' "the strategy proposes the chosen 3 posts per week on LinkedIn"
 contains "$BODY" '"labelled_as":"hypothesis"' "strategy is labelled a hypothesis"
 contains "$BODY" '"source":"first_party"' "KPIs are first-party measurements"
 contains "$BODY" '"scheduling":false' "unverified scheduling is never assumed"
@@ -336,6 +348,7 @@ req POST /api/content/from-strategy "$JAR3" "{\"strategyId\":\"$S3\"}"
                                        check "$STATUS" 409 "no drafts from a strategy that is not approved"
 req GET /api/credits "$JAR3"
 contains "$BODY" '"available":50' "a new workspace starts with 50 credits"
+req GET /app/credits "$JAR3";          contains "$BODY" "No expiry" "the credits page says when credits expire (US-061)"
 req GET "/api/strategies/$S2" "$JAR3"
 EST=$(printf '%s' "$BODY" | jget '.strategy.draftEstimate.total')
 [ -n "$EST" ] && [ "$EST" -gt 0 ] 2>/dev/null && ok "the strategy shows what its drafts will cost ($EST credits)" || bad "the strategy shows what its drafts will cost" "$BODY"

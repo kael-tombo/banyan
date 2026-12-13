@@ -233,7 +233,8 @@ export const storiesB = [
     tests: { happy: "reserve → settle", validation: "insufficient balance 402", authorization: "scoped", external: "failure → refund", retry: "duplicate settle ignored" },
   },
   {
-    id: "US-061", epic: "Credits and billing", code: "BILL", priority: "P1", status: "Backlog", sprint: 5,
+    id: "US-061", epic: "Credits and billing", code: "BILL", priority: "P1", status: "Done", sprint: 5,
+    evidence: "2026-12-14: every grant is a CreditBatch with its own expiry or none, spent soonest expiry first; an unused hold returns to its batch. 25 free credits a month (FREE_MONTHLY_CREDITS) lapse at month end, plan credits at the end of the paid period, operator grants take --expires. Lapsed batches are written off by the sweep and whenever the account is opened. scripts/credits-concurrency.ts on Postgres: a batch expiring with 3 left writes one expire entry of 3 under concurrent runs, and ledger, balance and batches agree throughout. Expiry dates on /app/credits and a notification seven days before (tests/credit-batches.test.ts, tests/billing-webhook.test.ts)",
     title: "Monthly grants and expiring credit batches",
     as: "founder", want: "a monthly free allowance plus any granted credits, used oldest-first", so: "I understand when credits expire",
     context: "Hybrid acquisition and hybrid expiry. Paid purchase is out of scope without a payment provider.",
@@ -259,7 +260,7 @@ export const storiesB = [
   },
   {
     id: "US-063", epic: "Credits and billing", code: "BILL", priority: "P1", status: "Done",
-    evidence: "2026-11-01: /app/credits shows available, held and spent from the ledger, the history with each entry linked to its campaign, and how pricing works; available credits in the top bar (red under 5); GET /api/credits. Expiring-soon waits for US-061 batches", sprint: 5,
+    evidence: "2026-11-01: /app/credits shows available, held and spent from the ledger, the history with each entry linked to its campaign, and how pricing works; available credits in the top bar (red under 5); GET /api/credits. What expires when is listed since US-061", sprint: 5,
     title: "See my credits and their history",
     as: "founder", want: "my available and reserved credits and every movement", so: "I trust the numbers",
     context: "Dashboard should show available credits (brief §18).",

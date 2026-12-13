@@ -2,13 +2,16 @@ import { prisma } from "@/lib/db";
 import { requireWorkspaceServer } from "@/lib/workspace";
 import { PageHeader, Badge } from "@/components/ui";
 import { WorkspaceProfileForm, ChannelBadge } from "./form";
-import Link from "next/link";
+import { DistributionPreferencesForm } from "@/components/distribution-preferences";
+import { preferredChannels } from "@/lib/strategy/facts";
+import { audiencesOf, readPreferences } from "@/lib/strategy/preferences";
 
 export const metadata = { title: "Workspace" };
 
 export default async function WorkspacePage() {
   const ctx = await requireWorkspaceServer();
-  const channels = JSON.parse(ctx.profile?.channels || "[]") as string[];
+  const channels = preferredChannels(ctx.profile?.channels);
+  const preferences = readPreferences(ctx.profile?.distribution, { channels, audience: ctx.profile?.audience });
   const connections = await prisma.channelConnection.findMany({ where: { workspaceId: ctx.workspace.id } });
 
   return (
@@ -20,6 +23,9 @@ export default async function WorkspacePage() {
         </p>
       )}
       <WorkspaceProfileForm profile={ctx.profile} workspaceName={ctx.workspace.name} isSelf={ctx.workspace.isSelf} timeZone={ctx.workspace.timeZone} />
+      <div className="mt-6">
+        <DistributionPreferencesForm channels={channels} preferences={preferences} audiences={audiencesOf(ctx.profile?.audience)} />
+      </div>
       <div className="mt-6">
         <h2 className="mb-2 text-sm font-semibold text-charcoal">Selected channels</h2>
         <p className="flex flex-wrap gap-2">

@@ -506,10 +506,11 @@ export const storiesA = [
     evidence: "2026-11-07: the onboarding 360° 'First cycle' step ([docs/ONBOARDING_360.md](../docs/ONBOARDING_360.md)) chooses the angle, goal and channels without requiring any connection; the cycle page offers 'connect a channel' or the manual/export path per capability (US-033/US-034); checked in the CI founder journey",
   },
   {
-    id: "US-039", epic: "User onboarding", code: "ONB", priority: "P1", status: "Backlog", sprint: 3,
+    id: "US-039", epic: "User onboarding", code: "ONB", priority: "P1", status: "Done", sprint: 3,
+    evidence: "2026-12-14: PUT /api/onboarding stage=preferences saves platforms, posts per week per channel (1 to 7), formats and one of the profile's audiences; onboarding asks for platforms and cadence, the Workspace page for all of it (src/lib/strategy/preferences.ts, ProductProfile.distribution). Strategy generation applies the cadence and formats whatever the model answers, with prompt strategy.v2 and in the template (tests/strategy.test.ts; E2E: 3 posts a week on LinkedIn is what the strategy proposes, 8 is refused). An approved profile stays approved. No article format: Banyan does not write articles yet",
     title: "Set my distribution preferences",
     as: "founder", want: "to choose objectives, platforms, frequency, formats and audience focus", so: "the first strategy matches how I want to show up",
-    context: "Objective and channels are chosen in the cycle-first onboarding (US-084 step 4) and in the detailed wizard. Frequency, formats and audience focus are not captured anywhere yet.",
+    context: "Objective and channels are chosen in the cycle-first onboarding (US-084 step 4) and in the detailed wizard. Frequency, formats and audience focus are stored beside them on the profile.",
     fr: ["Objective (awareness, signups, activation, feedback)", "Platforms", "Frequency (posts per week)", "Formats (thread, post, short video script, article)", "Audience focus (one of the profile's audiences)"],
     nfr: ["Usability: defaults from the profile"],
     ac: ["Given I choose 3 posts per week on LinkedIn, When the strategy is generated, Then it proposes that cadence"],

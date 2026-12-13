@@ -9,6 +9,7 @@ import { approvalState } from "@/lib/product/profile-review";
 import { recordSchemaResult, routeComplete } from "@/lib/model/router";
 import { generateStrategy, type ChannelCapability, type ProfileFact, type StrategyBody, type StrategyCompleter } from "./generate";
 import { objectiveFromProfile, preferredChannels, profileFacts } from "./facts";
+import { readPreferences } from "./preferences";
 import { reviewDecision, validateEditedBody } from "./review";
 
 /**
@@ -75,8 +76,11 @@ export async function createStrategy(opts: { workspaceId: string; userId: string
     };
   };
 
+  const channels = preferredChannels(profile.channels);
+  const capabilities = channelCapabilities();
+  const preferences = readPreferences(profile.distribution, { channels: channels.length ? channels : capabilities.map((c) => c.channel), audience: profile.audience });
   const outcome = await generateStrategy(
-    { facts, objective, preferredChannels: preferredChannels(profile.channels), capabilities: channelCapabilities(), tone: toneOf(profile.brandVoice) },
+    { facts, objective, preferredChannels: channels, capabilities, tone: toneOf(profile.brandVoice), preferences, carriesChange: Boolean(change) },
     complete,
   );
 

@@ -254,3 +254,14 @@ Found in the founder-journey run: with `AGENT_RUNTIME=platform`, every agent run
 **Fixed**
 - Approving a draft now covers exactly the text that was checked. If it changed or was decided in between, the approval is refused instead of applying to copy nobody reviewed.
 - A publishing outcome and its log entry are one write, so a crash cannot leave one without the other.
+
+## Distribution preferences and expiring credits (US-039, US-061, 2026-12-14)
+
+**Added**
+- Founders choose platforms, posts per week, formats and the audience to focus on (onboarding and Workspace). The next strategy follows them, with or without a model.
+- Every credit grant is a batch with its own expiry, or none, and the one that expires soonest is spent first. The credits page lists them, and a notification comes seven days before any lapse.
+- 25 free credits a month from an organization's second month, unless a paid plan is active. `FREE_MONTHLY_CREDITS` changes or disables it.
+- `npm run credits:grant` takes `--expires YYYY-MM-DD`.
+
+**Changed**
+- Credits from a paid invoice lapse when the paid period ends, as the price book says. Credits granted before this release keep no expiry.

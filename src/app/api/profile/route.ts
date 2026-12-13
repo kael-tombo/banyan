@@ -7,6 +7,7 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { approvalState, editBump, markUserFields } from "@/lib/product/profile-review";
 import { isValidTimeZone } from "@/lib/onboarding/stages";
+import { GOAL_KEYS } from "@/lib/strategy/preferences";
 import { markStage } from "@/lib/onboarding/progress";
 
 const schema = z.object({
@@ -17,7 +18,7 @@ const schema = z.object({
   problem: z.string().trim().min(10).max(1000),
   valueProp: z.string().trim().min(10).max(500),
   audience: z.string().trim().max(300).optional(),
-  goal: z.enum(["first_users", "launch", "audience", "leads", "activation", "conversions", ""]).optional(),
+  goal: z.enum([...GOAL_KEYS, ""]).optional(),
   goalTarget: z.number().int().min(0).max(1_000_000).nullable().optional(),
   goalMetric: z.union([z.string().trim().max(120), z.literal("")]).optional(),
   // Saved on the workspace: scheduling, the calendar and the autopilot all read it there (US-019).

@@ -9,12 +9,16 @@ import {
   CheckCircle2, AlertTriangle, Eye, FileText, Sparkles, ArrowRight, ArrowLeft, SkipForward, Users2, Compass, Megaphone,
 } from "lucide-react";
 
+import { GOAL_OPTIONS as GOALS } from "@/lib/strategy/preferences";
+import { CadenceSelect, savePreferences } from "@/components/distribution-preferences";
+
 type StepState = {
   workspace: { workspaceName: string; businessName: string; industry: string; businessModel: string; timeZone: string };
   product: { name: string; description: string; website: string; stage: string; problem: string; valueProp: string };
   audience: { audience: string; pain: string; outcome: string; geography: string };
   goal: { goal: string; goalTarget: number | null; goalMetric: string };
   channels: string[];
+  postsPerWeek: Record<string, number>;
   voice: {
     tone: string; language: string; themes: string; avoid: string; cta: string; approvalPreference: string;
   };
@@ -23,10 +27,6 @@ type StepState = {
 const STAGES = [
   ["idea", "Idea"], ["building", "Building"], ["private_beta", "Private beta"],
   ["public_beta", "Public beta"], ["launched", "Launched"], ["growth", "Growing"],
-];
-const GOALS = [
-  ["first_users", "Find first users"], ["launch", "Launch a product"], ["audience", "Grow an audience"],
-  ["leads", "Generate qualified leads"], ["activation", "Improve activation"], ["conversions", "Increase conversions"],
 ];
 const CHANNEL_OPTIONS = [
   ["x", "X — posts and threads"],
@@ -144,7 +144,10 @@ export function OnboardingWizard({
       if (stepIdx === 1) await saveStep("product", state.product);
       if (stepIdx === 2) await saveStep("audience", state.audience);
       if (stepIdx === 3) await saveStep("goal", { ...state.goal, goalTarget: state.goal.goalTarget ?? null });
-      if (stepIdx === 4) await saveStep("channels", { channels: state.channels });
+      if (stepIdx === 4) await savePreferences({
+        channels: state.channels,
+        postsPerWeek: Object.fromEntries(Object.entries(state.postsPerWeek).filter(([c]) => state.channels.includes(c))),
+      });
       if (stepIdx === 5) await saveStep("voice", state.voice);
       await refreshStages();
       setStepIdx((i) => Math.min(i + 1, 6));
@@ -456,7 +459,8 @@ function ChannelsStep({ state, setState }: { state: StepState; setState: (fn: (s
       <StepIntro step="5" title="Where do you want to show up?" body="Selecting a channel is not connecting it. Until SocialFlow.ai is available, you publish approved posts yourself and record the live URL." icon={<MegaphoneIcon />} />
       <div className="flex flex-col gap-2">
         {CHANNEL_OPTIONS.map(([key, label]) => (
-          <label key={key} className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 text-sm ${state.channels.includes(key) ? "border-forest/40 bg-forest/5" : "border-bark/15 bg-white"}`}>
+          <div key={key} className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border px-3 py-2.5 text-sm ${state.channels.includes(key) ? "border-forest/40 bg-forest/5" : "border-bark/15 bg-white"}`}>
+          <label className="flex min-w-0 cursor-pointer items-start gap-3">
             <input
               type="checkbox"
               name={`channel-${key}`}
@@ -467,6 +471,14 @@ function ChannelsStep({ state, setState }: { state: StepState; setState: (fn: (s
             />
             <span className="text-charcoal">{label}</span>
           </label>
+          {state.channels.includes(key) && (
+            <CadenceSelect
+              channel={key}
+              value={state.postsPerWeek[key]}
+              onChange={(n) => setState((s) => ({ ...s, postsPerWeek: n ? { ...s.postsPerWeek, [key]: n } : Object.fromEntries(Object.entries(s.postsPerWeek).filter(([c]) => c !== key)) }))}
+            />
+          )}
+          </div>
         ))}
       </div>
       <p className="text-xs text-charcoal-soft">

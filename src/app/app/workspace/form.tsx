@@ -3,6 +3,7 @@
 import { useState, FormEvent } from "react";
 import { Badge, Button, Card, ErrorNote, Field, Input, Select, StatusBadge, Textarea, Loading } from "@/components/ui";
 import { CHANNEL_META } from "@/lib/formats";
+import { GOAL_OPTIONS } from "@/lib/strategy/preferences";
 import { useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 
@@ -10,11 +11,7 @@ const STAGE_OPTIONS = [
   ["idea", "Idea"], ["building", "Building"], ["private_beta", "Private beta"],
   ["public_beta", "Public beta"], ["launched", "Launched"], ["growth", "Growing"],
 ];
-const GOAL_OPTIONS = [
-  ["", "Not set"], ["first_users", "Find first users"], ["launch", "Launch a product"],
-  ["audience", "Grow an audience"], ["leads", "Generate qualified leads"],
-  ["activation", "Improve activation"], ["conversions", "Increase conversions"],
-];
+
 
 type ProfileShape = {
   name: string; description: string; website: string | null; stage: string; problem: string; valueProp: string;
@@ -99,9 +96,9 @@ export function WorkspaceProfileForm({ profile, workspaceName, isSelf, timeZone 
       <Card>
         <h2 className="mb-4 font-medium text-charcoal">Audience &amp; goal</h2>
         <div className="flex flex-col gap-4">
-          <Field label="Target audience"><Textarea name="audience" defaultValue={profile?.audience ?? ""} rows={2} maxLength={300} /></Field>
+          <Field label="Target audience" hint="Several audiences? Separate them with a semicolon, then pick one to focus on below."><Textarea name="audience" defaultValue={profile?.audience ?? ""} rows={2} maxLength={300} /></Field>
           <div className="grid gap-4 md:grid-cols-3">
-            <Field label="Distribution goal"><Select name="goal" defaultValue={profile?.goal ?? ""}>{GOAL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
+            <Field label="Distribution goal"><Select name="goal" defaultValue={profile?.goal ?? ""}><option value="">Not set</option>{GOAL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
             <Field label="Target (optional)"><Input name="goalTarget" type="number" min={0} defaultValue={profile?.goalTarget ?? ""} inputMode="numeric" /></Field>
             <Field label="Target metric (optional)"><Input name="goalMetric" defaultValue={profile?.goalMetric ?? ""} maxLength={120} placeholder="e.g. signups" /></Field>
           </div>
