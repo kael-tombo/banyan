@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
+import { formatInZone } from "@/lib/time-zone";
 import { requireWorkspaceServer } from "@/lib/workspace";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { canApprove } from "@/lib/permissions";
@@ -108,6 +109,7 @@ export default async function AutonomyPage() {
           <SpotChecks
             items={spotChecks.map((s) => ({ ...s, scheduledFor: s.scheduledFor?.toISOString() ?? null, approvedAt: s.approvedAt.toISOString() }))}
             canEdit={canApprove(ctx.membership.role)}
+            timeZone={ws?.timeZone ?? "UTC"}
           />
         </Card>
       )}
@@ -178,9 +180,9 @@ export default async function AutonomyPage() {
                     <span className="font-medium text-charcoal">{e.title}</span>
                   )}
                   <span className="block text-xs text-charcoal-soft">
-                    {CHANNEL[e.channel] ?? e.channel} · {e.createdAt.toLocaleString()}
+                    {CHANNEL[e.channel] ?? e.channel} · {formatInZone(e.createdAt, ws?.timeZone)}
                     {e.policyVersion ? ` · policy v${e.policyVersion}` : ""}
-                    {e.scheduledFor ? ` · for ${new Date(e.scheduledFor).toLocaleString()}` : ""}
+                    {e.scheduledFor ? ` · for ${formatInZone(e.scheduledFor, ws?.timeZone)}` : ""}
                   </span>
                   <span className="mt-0.5 block text-xs text-charcoal-soft">{e.reasons.join(" ")}</span>
                 </span>

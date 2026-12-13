@@ -233,3 +233,13 @@ Focused review of every onboarding story against the code. The onboarding epic i
 ## Agent definitions version themselves (2026-12-13)
 
 Found in the founder-journey run: with `AGENT_RUNTIME=platform`, every agent run failed with 409 because Banyan registered each definition as version 1 while the platform already held different content under it, and versions there are immutable. A definition's version is now a fingerprint of its content (`contentVersion`), and workflows and runs follow it. Covered by a unit test that applies the platform's own rule; not yet run against the live local platform.
+
+## Time zones, schedules that go out, and failure paths (US-019, US-075, 2026-12-13)
+
+**Fixed**
+- **Posts scheduled from the editor never went out.** The button marked the content as scheduled but created no publication, and the worker only delivers publications. It now goes through the same path as the autopilot, and refuses at once when no connection could send it. A migration returns stuck posts to Approved, so a missed time does not go out by surprise.
+- **Two time zones.** Onboarding saved one on the workspace (used by the autopilot), the Workspace page another on the profile (named by the calendar), and times were entered in the browser's. The workspace's is now the only one. A migration keeps a zone chosen on the Workspace page.
+- Retries no longer come sooner than a provider's Retry-After; a double click on Publish no longer answers with a server error; published content is no longer reported as "must be approved".
+
+**Added**
+- `scripts/failure-paths-check.ts` in CI: every mandatory failure scenario, with the stored state and the founder's message.

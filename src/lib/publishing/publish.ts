@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { holdsPublishing } from "@/lib/campaign/lifecycle";
 import { syncCampaignLifecycle } from "@/lib/campaign/lifecycle-service";
 import { prisma } from "@/lib/db";
@@ -40,6 +41,9 @@ async function attemptPublicationInner(input: {
 
   if (!item || item.workspaceId !== input.workspaceId) {
     return { ok: false, status: "blocked", message: "Content not found." };
+  }
+  if (item.status === "published") {
+    return { ok: false, status: "published", message: "This content is already published." };
   }
   // A failed attempt keeps its approval (editing failed content sends it back to
   // draft), so "Retry publish now" is allowed on approved copy that failed.
@@ -91,17 +95,18 @@ async function attemptPublicationInner(input: {
   // (the column is unique, and the provider would otherwise replay the failed or cancelled post).
   const baseKey = `${item.id}:${input.mode}:${input.scheduledFor ? Math.floor(input.scheduledFor.getTime() / 60_000) * 60_000 : "now"}`;
   const idempotencyKey = item.publications.length ? `${baseKey}:${item.publications.length}` : baseKey;
-  const publication = await prisma.publication.create({
-    data: {
-      contentItemId: item.id,
-      connectionId: connection?.id ?? null,
-      provider: connection ? connection.adapter : "unconfigured",
-      status: input.mode === "schedule" && input.scheduledFor ? "scheduled" : "attempting",
-      scheduledFor: input.scheduledFor ?? null,
-      attempts: 0,
-      idempotencyKey,
-    },
+  const publication = await createOnce({
+    contentItemId: item.id,
+    connectionId: connection?.id ?? null,
+    provider: connection ? connection.adapter : "unconfigured",
+    status: input.mode === "schedule" && input.scheduledFor ? "scheduled" : "attempting",
+    scheduledFor: input.scheduledFor ?? null,
+    attempts: 0,
+    idempotencyKey,
   });
+  if (!publication) {
+    return { ok: false, status: "attempting", message: "This content is already being published." };
+  }
 
   if (input.mode === "schedule" && input.scheduledFor) {
     await prisma.contentItem.update({ where: { id: item.id }, data: { status: "scheduled", scheduledFor: input.scheduledFor } });
@@ -119,6 +124,16 @@ async function attemptPublicationInner(input: {
   await prisma.contentItem.update({ where: { id: item.id }, data: { status: "publishing" } });
   const result = await executePublication(publication.id);
   return { ok: result.ok, status: result.status, message: result.message, publicationId: publication.id };
+}
+
+/** Null when the same delivery was created a moment ago (a double click): the unique key lets one through. */
+async function createOnce(data: Prisma.PublicationUncheckedCreateInput) {
+  try {
+    return await prisma.publication.create({ data });
+  } catch (err) {
+    if ((err as { code?: string }).code === "P2002") return null;
+    throw err;
+  }
 }
 
 async function executePublicationInner(publicationId: string): Promise<{ ok: boolean; status: string; message: string }> {

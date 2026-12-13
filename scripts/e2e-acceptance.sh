@@ -227,6 +227,17 @@ req GET "/api/goals/$GOAL_ID" "$JAR2"
 PERSIST=$(printf '%s' "$BODY" | jget '.goal.id')
 check "$PERSIST" "$GOAL_ID" "goal and its data persist across sessions"
 
+# US-019: the zone chosen in onboarding is the one the calendar uses, and the Workspace page edits the same one.
+req GET /app/calendar "$JAR1"
+contains "$BODY" 'Africa/Nairobi' "the calendar shows times in the workspace's zone"
+TZ_PROFILE='"name":"Acme Launch Tracker","description":"Acme helps indie founders track product launches.","stage":"public_beta","problem":"Founders scatter updates across five tools.","valueProp":"One tracker shows every launch."'
+req PATCH /api/profile "$JAR1" "{$TZ_PROFILE,\"timeZone\":\"Mars/Olympus\"}"
+                                       check "$STATUS" 400 "the Workspace page refuses an unknown time zone"
+req PATCH /api/profile "$JAR1" "{$TZ_PROFILE,\"timeZone\":\"Asia/Tokyo\"}"
+                                       check "$STATUS" 200 "the Workspace page saves a time zone"
+req GET /app/calendar "$JAR1"
+contains "$BODY" 'Asia/Tokyo' "the calendar follows the new zone"
+
 # --- 8. Tenant isolation -------------------------------------------------------
 req POST /api/auth/signup "$JAR3" "{\"name\":\"E2E Other\",\"email\":\"$U2\",\"password\":\"e2e-password-2\"}"
                                        check "$STATUS" 201 "second user signs up"

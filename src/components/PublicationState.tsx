@@ -15,8 +15,8 @@ const TONE_BADGE: Record<Tone, "forest" | "moss" | "fig" | "clay" | "warm"> = {
  * A publication in plain words (blocker 09): one badge, one sentence, one next
  * step. `compact` shows the badge and the live link only, for dense lists.
  */
-export function PublicationState({ publication, compact = false }: { publication: PublicationLike; compact?: boolean }) {
-  const s = describePublication(publication);
+export function PublicationState({ publication, timeZone, compact = false }: { publication: PublicationLike; timeZone?: string; compact?: boolean }) {
+  const s = describePublication(publication, timeZone);
   const live = publication.status === "published" && publication.externalUrl;
   return (
     <div className="min-w-0">

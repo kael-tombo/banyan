@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { requireWorkspaceServer } from "@/lib/workspace";
 import { Badge, Card, LinkButton, PageHeader, StatusBadge } from "@/components/ui";
 import { PublicationState } from "@/components/PublicationState";
+import { formatInZone } from "@/lib/time-zone";
 import {
   AlertTriangle, ArrowRight, ArrowUpRight, CheckCircle2, Circle, Clock3, Loader2,
   RefreshCw, ShieldCheck, Sparkles, Video,
@@ -436,7 +437,7 @@ export default async function CyclePage({ params, searchParams }: { params: Prom
                   <li key={pub.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
                     <div>
                       <p className="text-sm font-medium text-charcoal">{item ? postLabel(item).name : "Post"}</p>
-                      <p className="mt-0.5 text-xs text-charcoal-soft">{channelLabel(item?.channel ?? "")} · confirmed {pub.publishedAt ? pub.publishedAt.toLocaleString() : "by the provider"}</p>
+                      <p className="mt-0.5 text-xs text-charcoal-soft">{channelLabel(item?.channel ?? "")} · confirmed {pub.publishedAt ? formatInZone(pub.publishedAt, ctx.workspace.timeZone) : "by the provider"}</p>
                     </div>
                     {pub.externalUrl ? (
                       <a href={pub.externalUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-forest hover:underline">View live post <ArrowUpRight size={12} aria-hidden="true" /></a>

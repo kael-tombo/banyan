@@ -6,6 +6,7 @@ import { enabledProviderIds } from "@/lib/distribution/providers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { formatDayInZone, isValidTimeZone } from "@/lib/time-zone";
 import { requireWorkspaceServer } from "@/lib/workspace";
 import { Badge, Card, LinkButton, StatusBadge } from "@/components/ui";
 import { VisitsChart } from "@/components/VisitsChart";
@@ -31,17 +32,6 @@ const FUNNEL_STAGES: { type: string; label: string; sub: string }[] = [
 /** "1 signup", "3 signups". */
 function plural(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString()} ${n === 1 ? one : many}`;
-}
-
-function fmtDate(d: Date | null | undefined): string {
-  if (!d) return "";
-  const now = new Date();
-  const sameDay = d.toDateString() === now.toDateString();
-  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  if (sameDay) return `Today, ${time}`;
-  const tomorrow = new Date(now.getTime() + DAY);
-  if (d.toDateString() === tomorrow.toDateString()) return `Tomorrow, ${time}`;
-  return `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
 }
 
 /** A recorded-window comparison. Never invents a baseline: zero prior data is
@@ -309,7 +299,7 @@ export default async function DashboardPage() {
   const waitingOnYou = awaitingApprovalCount + awaitingGateCount + (proposedStrategy ? 1 : 0);
   const completedTaskCount = goalTasks.filter((t) => t.status === "completed").length;
   const countableTaskCount = goalTasks.filter((t) => t.status !== "cancelled").length;
-  const today = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const today = now.toLocaleDateString("en-US", { timeZone: isValidTimeZone(ctx.workspace.timeZone) ? ctx.workspace.timeZone : "UTC", weekday: "long", month: "long", day: "numeric" });
 
   // Day zero: no product and no cycle yet. Show one way in (the launch path) and what the founder will decide,
   // not a wall of zeros and five competing buttons.
@@ -628,7 +618,7 @@ export default async function DashboardPage() {
                 <li key={p.id} className="flex items-center justify-between gap-3">
                   <span className="min-w-0">
                     <Link href={`/app/content/${p.contentItemId}`} className="block truncate text-sm text-charcoal hover:text-forest">{p.contentItem.title}</Link>
-                    <span className="text-xs text-muted">{p.scheduledFor ? fmtDate(p.scheduledFor) : "Unscheduled"} · {p.contentItem.channel}</span>
+                    <span className="text-xs text-muted">{p.scheduledFor ? formatDayInZone(p.scheduledFor, ctx.workspace.timeZone) : "Unscheduled"} · {p.contentItem.channel}</span>
                   </span>
                   <StatusBadge status={p.status} />
                 </li>
@@ -637,7 +627,7 @@ export default async function DashboardPage() {
                 <li key={p.id} className="flex items-center justify-between gap-3">
                   <span className="min-w-0">
                     <Link href={`/app/content/${p.contentItemId}`} className="block truncate text-sm text-charcoal hover:text-forest">{p.contentItem.title}</Link>
-                    <span className="text-xs text-muted">Published {p.publishedAt ? fmtDate(p.publishedAt) : ""}</span>
+                    <span className="text-xs text-muted">Published {p.publishedAt ? formatDayInZone(p.publishedAt, ctx.workspace.timeZone) : ""}</span>
                   </span>
                   <span className="shrink-0 font-mono text-xs text-muted">{p.manual ? "manual" : p.provider}</span>
                 </li>

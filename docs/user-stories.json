@@ -3,7 +3,7 @@
   "source": "scripts/backlog/stories-*.mjs",
   "totals": {
     "stories": 86,
-    "done": 60,
+    "done": 62,
     "ready": 2,
     "backlog": 10,
     "blocked": 1
@@ -1050,9 +1050,9 @@
       "epic": "User onboarding",
       "code": "ONB",
       "priority": "P0",
-      "status": "In Progress",
+      "status": "Done",
       "sprint": 2,
-      "wave": 1,
+      "wave": 0,
       "stage": 1,
       "stageName": "Stage 1 — Ship / intake",
       "story": {
@@ -1094,7 +1094,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": "2026-11-01: workspace step captures workspace name, business name, industry, business model and an IANA time zone (validated; unknown zone → 400 in E2E), defaulting to the browser zone; the first cycle also applies the browser zone while the workspace still holds the default (POST /api/profile). The zone is used by the autonomy scheduler (src/lib/autonomy/policy.ts nextSlot). Remaining for Done: schedule entry and display in the workspace time zone — the calendar and content pages still format scheduledFor with the browser's locale, not the workspace zone",
+      "evidence": "2026-12-13: Workspace.timeZone is the only time zone (the Workspace page used to save a second one the autopilot never read). Schedule entry converts from it and every scheduled or published time is shown in it, whatever the browser's zone (src/lib/time-zone.ts; tests/time-zone.test.ts: 09:00 Africa/Nairobi is stored as 06:00 UTC and shown as 09:00, plus DST). Unknown zones are refused in onboarding and on the Workspace page, and the calendar follows the zone (E2E). Scheduling from the editor now creates the publication the worker delivers (tests/schedule-route.test.ts)",
       "blocker": null
     },
     {
@@ -4159,9 +4159,9 @@
       "epic": "Security, reliability and operations",
       "code": "OPS",
       "priority": "P0",
-      "status": "Review",
+      "status": "Done",
       "sprint": 6,
-      "wave": 1,
+      "wave": 0,
       "stage": "end-to-end",
       "stageName": "End-to-end (spans the journey)",
       "story": {
@@ -4206,7 +4206,7 @@
         "external": "AI, SocialFlow.ai, website, database down",
         "retry": "duplicate publish, concurrent reservations, timeouts"
       },
-      "evidence": "2026-11/12: the scenarios are covered across the CI jobs and unit suites — 'Multi-product isolation (BOS-009/010/014/066)', 'Supervised autonomy', 'Credit concurrency', 'Publication status sync and cancel (BOS-027/029)', 'Banyan ↔ SocialFlow Lite integration', 'Founder journey' (148 checks), plus tests/broken-pipe-guard, publishing-retry, ratelimit, route-guards, db-readiness, credits-concurrency. Remaining: one consolidated failure suite asserting every §21 scenario's user-visible message in one place",
+      "evidence": "2026-12-13: scripts/failure-paths-check.ts, run in CI on a real Postgres against a misbehaving local server: all 13 scenarios of brief §21, each asserting the stored state, the founder's message and no duplicate side effects. It found and fixed three bugs: retrying before a provider's Retry-After, a double click on Publish answering with a server error, and published content being reported as not approved",
       "blocker": null
     },
     {

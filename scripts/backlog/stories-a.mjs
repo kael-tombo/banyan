@@ -244,7 +244,7 @@ export const storiesA = [
     evidence: "2026-11-01: OnboardingStage model + migration (existing onboarded workspaces backfilled); src/lib/onboarding/{stages,progress}.ts; GET/POST /api/onboarding/progress; each wizard save marks its stage; wizard resumes at the first unfinished stage and shows all nine. E2E (Docker): new workspace resumes at workspace, required stage skip → 409, optional skip → 200, all required stages done after the steps. tests/onboarding-stages.test.ts (11). 2026-11-07: the stage tracker also marks workspace (with the browser time zone) when the first cycle starts, and 'first_campaign'/'activation' are marked by campaign creation and first publication — the two completion paths converge on one record",
   },
   {
-    id: "US-019", epic: "User onboarding", code: "ONB", priority: "P0", status: "In Progress", sprint: 2,
+    id: "US-019", epic: "User onboarding", code: "ONB", priority: "P0", status: "Done", sprint: 2,
     title: "Describe my workspace and business basics",
     as: "new user", want: "to give my business name, industry, business model and time zone", so: "plans and schedules fit my business and my day",
     context: "Workspace has a name only.",
@@ -254,7 +254,7 @@ export const storiesA = [
     deps: { stories: ["US-018"], optional: [], external: [], infra: [], api: [] },
     impl: { frontend: "Workspace stage", backend: "PUT /api/onboarding stage=workspace", database: "Workspace.businessName, industry, businessModel, timeZone", integration: "None", jobs: "None" },
     tests: { happy: "save and reload", validation: "invalid time zone rejected", authorization: "viewer cannot edit", external: "n/a", retry: "n/a" },
-    evidence: "2026-11-01: workspace step captures workspace name, business name, industry, business model and an IANA time zone (validated; unknown zone → 400 in E2E), defaulting to the browser zone; the first cycle also applies the browser zone while the workspace still holds the default (POST /api/profile). The zone is used by the autonomy scheduler (src/lib/autonomy/policy.ts nextSlot). Remaining for Done: schedule entry and display in the workspace time zone — the calendar and content pages still format scheduledFor with the browser's locale, not the workspace zone",
+    evidence: "2026-12-13: Workspace.timeZone is the only time zone (the Workspace page used to save a second one the autopilot never read). Schedule entry converts from it and every scheduled or published time is shown in it, whatever the browser's zone (src/lib/time-zone.ts; tests/time-zone.test.ts: 09:00 Africa/Nairobi is stored as 06:00 UTC and shown as 09:00, plus DST). Unknown zones are refused in onboarding and on the Workspace page, and the calendar follows the zone (E2E). Scheduling from the editor now creates the publication the worker delivers (tests/schedule-route.test.ts)",
   },
   {
     id: "US-020", epic: "User onboarding", code: "ONB", priority: "P0", status: "Done", sprint: 2,

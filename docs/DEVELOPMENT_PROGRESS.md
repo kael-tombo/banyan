@@ -8,15 +8,15 @@ says how. Story definitions: [USER_STORIES.md](USER_STORIES.md), anchored to the
 ## Current status (2026-12-12)
 
 The backlog was unified and re-anchored on 2026-12-12: 86 stories, every one mapped to a stage of the STRATEGY.md §7
-journey, 60 Done with evidence, statuses refreshed from the code and CI (see
+journey, 62 Done with evidence, statuses refreshed from the code and CI (see
 [VISION_STORY_MAP.md](VISION_STORY_MAP.md)). Onboarding was reviewed story-by-story against the code: the epic now
 holds 11 stories including the 360° cycle-first onboarding (US-084), the market read (US-085) and the trend radar
 (US-086). The multi-product (BOS) backlog from the God-mode brief is anchored by
 [US-083](USER_STORIES.md#us-083); its detail lives in [user-stories/MULTI_PRODUCT_BACKLOG.md](user-stories/MULTI_PRODUCT_BACKLOG.md)
 and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Remaining P0: US-010/011 (email verification — dev transport
-works, production SMTP not chosen), US-019 (workspace basics — schedule times in the workspace time zone), US-037
+works, production SMTP not chosen), US-037
 (live smoke — needs founder's developer apps), US-049 (one-click distribute — export path works, live provider
-pending), US-075 (consolidated failure suite).
+pending).
 
 The phase table below is the snapshot from 2026-11-01/02 and says phases 6–10 are "Not started"; the code has
 moved past it. What holds now, each item verified in CI on `mvp/socialflow-foundation` (PR #5 into `main`):

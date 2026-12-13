@@ -230,6 +230,7 @@ model ProductProfile {
   channels        String   @default("[]")
   // JSON: { tone, language, themes, avoid, cta, approvalPreference }
   brandVoice      String   @default("{}")
+  // Unused since 2026-12: Workspace.timeZone is the only time zone (US-019).
   timezone        String   @default("UTC")
   // Structured profile from the website analysis (US-022/US-023), JSON arrays of strings
   features           String    @default("[]")

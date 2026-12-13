@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge, Button, ErrorNote } from "@/components/ui";
+import { formatInZone } from "@/lib/time-zone";
 
 const NAME: Record<string, string> = { linkedin: "LinkedIn", x: "X" };
 
@@ -18,9 +19,9 @@ export type SpotCheckView = {
   policyVersion: number | null;
 };
 
-function when(item: SpotCheckView): string {
+function when(item: SpotCheckView, timeZone: string): string {
   if (item.status === "published") return "Already live";
-  if (item.status === "scheduled" && item.scheduledFor) return `Goes out ${new Date(item.scheduledFor).toLocaleString()}`;
+  if (item.status === "scheduled" && item.scheduledFor) return `Goes out ${formatInZone(item.scheduledFor, timeZone)}`;
   if (item.status === "failed") return "Failed to publish";
   return "Approved, waiting for you to publish";
 }
@@ -30,7 +31,7 @@ function when(item: SpotCheckView): string {
  * of the founder. Each verdict counts in the channel's record; "Shouldn't go
  * out" also stops a post that has not been published yet.
  */
-export function SpotChecks({ items, canEdit }: { items: SpotCheckView[]; canEdit: boolean }) {
+export function SpotChecks({ items, canEdit, timeZone }: { items: SpotCheckView[]; canEdit: boolean; timeZone: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,12 +70,12 @@ export function SpotChecks({ items, canEdit }: { items: SpotCheckView[]; canEdit
             <Link href={`/app/content/${item.contentItemId}`} className="font-medium text-charcoal hover:underline">{item.title}</Link>
             <span className="flex items-center gap-2 text-xs text-charcoal-soft">
               <Badge variant="forest">{NAME[item.channel] ?? item.channel}</Badge>
-              {when(item)}
+              {when(item, timeZone)}
             </span>
           </div>
           <p className="mt-2 line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-charcoal">{item.body}</p>
           <p className="mt-2 text-xs text-charcoal-soft">
-            Approved by your policy{item.policyVersion ? ` v${item.policyVersion}` : ""} on {new Date(item.approvedAt).toLocaleString()}.
+            Approved by your policy{item.policyVersion ? ` v${item.policyVersion}` : ""} on {formatInZone(item.approvedAt, timeZone)}.
           </p>
           {done[item.contentItemId] ? (
             <p role="status" className="mt-3 text-sm text-moss">{done[item.contentItemId]}</p>

@@ -496,7 +496,7 @@ export const storiesB = [
     evidence: "2026-11/12: docs/mvp-blockers/12 closed — the founder journey runs in CI on every push against a production build (148 checks over HTTP, .github/workflows/ci.yml job 'Founder journey'; server log attached on failure). A real cycle with real accounts and design partners remains the launch gate (docs/mvp-blockers/01)",
   },
   {
-    id: "US-075", epic: "Security, reliability and operations", code: "OPS", priority: "P0", status: "Review", sprint: 6,
+    id: "US-075", epic: "Security, reliability and operations", code: "OPS", priority: "P0", status: "Done", sprint: 6,
     title: "Failure paths are tested, not just the happy path",
     as: "product owner", want: "automated tests for every mandatory failure scenario", so: "the MVP degrades honestly",
     context: "Brief §21 mandatory failure scenarios.",
@@ -506,7 +506,7 @@ export const storiesB = [
     deps: { stories: ["US-074", "US-062", "US-069"], optional: [], external: [], infra: ["Docker"], api: [] },
     impl: { frontend: "None", backend: "Failure suite", database: "Test database", integration: "Mocks for AI and SocialFlow.ai", jobs: "Worker" },
     tests: { happy: "n/a", validation: "invalid URL", authorization: "cross-workspace", external: "AI, SocialFlow.ai, website, database down", retry: "duplicate publish, concurrent reservations, timeouts" },
-    evidence: "2026-11/12: the scenarios are covered across the CI jobs and unit suites — 'Multi-product isolation (BOS-009/010/014/066)', 'Supervised autonomy', 'Credit concurrency', 'Publication status sync and cancel (BOS-027/029)', 'Banyan ↔ SocialFlow Lite integration', 'Founder journey' (148 checks), plus tests/broken-pipe-guard, publishing-retry, ratelimit, route-guards, db-readiness, credits-concurrency. Remaining: one consolidated failure suite asserting every §21 scenario's user-visible message in one place",
+    evidence: "2026-12-13: scripts/failure-paths-check.ts, run in CI on a real Postgres against a misbehaving local server: all 13 scenarios of brief §21, each asserting the stored state, the founder's message and no duplicate side effects. It found and fixed three bugs: retrying before a provider's Retry-After, a double click on Publish answering with a server error, and published content being reported as not approved",
   },
 
   // ───────────────────────── Built since the MVP backlog (2026-11/12) ─────────────────────────

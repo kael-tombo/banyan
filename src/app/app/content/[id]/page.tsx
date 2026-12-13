@@ -5,6 +5,7 @@ import { cycleName, isChannel, postLabel } from "@/lib/formats";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { formatInZone } from "@/lib/time-zone";
 import { requireWorkspaceServer } from "@/lib/workspace";
 import { PageHeader, StatusBadge, Badge } from "@/components/ui";
 import { ContentEditor } from "./editor";
@@ -32,7 +33,7 @@ export default async function ContentEditorPage({ params }: { params: Promise<{ 
   const gen = readGenerationMeta(item.generationMeta);
   // Tracked link for this content if it exists
   const link = await prisma.trackedLink.findFirst({ where: { workspaceId: ctx.workspace.id, contentItemId: item.id } });
-  const timezone = profile?.timezone ?? "UTC";
+  const timezone = ctx.workspace.timeZone;
   // US-044: checked against the current text, so an edit clears its own flag.
   let avoid = "";
   try {
@@ -78,7 +79,7 @@ export default async function ContentEditorPage({ params }: { params: Promise<{ 
               ? `Written by ${gen.model}`
               : gen.label || gen.provider || "Not generated yet"}
         </Badge>
-        {gen.generatedAt && <span>generated {new Date(gen.generatedAt).toLocaleString()}</span>}
+        {gen.generatedAt && <span>generated {formatInZone(gen.generatedAt, timezone)}</span>}
         {!gen.provider && <span>Never generated yet — draft as written or generate below.</span>}
         {review.humanReviewRequired && <Badge variant="warm">human review required</Badge>}
       </div>

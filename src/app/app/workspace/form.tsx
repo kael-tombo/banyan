@@ -18,7 +18,7 @@ const GOAL_OPTIONS = [
 
 type ProfileShape = {
   name: string; description: string; website: string | null; stage: string; problem: string; valueProp: string;
-  audience: string | null; goal: string | null; goalTarget: number | null; goalMetric: string | null; timezone: string;
+  audience: string | null; goal: string | null; goalTarget: number | null; goalMetric: string | null;
   positioning: string | null; channels: string; brandVoice: string;
 } | null;
 
@@ -28,7 +28,7 @@ function safeChannelMeta(channel: string) {
 
 export type { ProfileShape as unknown };
 
-export function WorkspaceProfileForm({ profile, workspaceName, isSelf }: { profile: ProfileShape; workspaceName: string; isSelf: boolean }) {
+export function WorkspaceProfileForm({ profile, workspaceName, isSelf, timeZone }: { profile: ProfileShape; workspaceName: string; isSelf: boolean; timeZone: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
@@ -51,7 +51,7 @@ export function WorkspaceProfileForm({ profile, workspaceName, isSelf }: { profi
       goal: String(form.get("goal") || ""),
       goalTarget: form.get("goalTarget") ? Number(form.get("goalTarget")) : null,
       goalMetric: String(form.get("goalMetric") || ""),
-      timezone: String(form.get("timezone") || "UTC") || undefined,
+      timeZone: String(form.get("timeZone") || "").trim() || undefined,
     };
     try {
       const res = await fetch("/api/profile", {
@@ -87,8 +87,8 @@ export function WorkspaceProfileForm({ profile, workspaceName, isSelf }: { profi
           <Field label="Description" required><Textarea name="description" defaultValue={profile?.description ?? ""} rows={3} maxLength={2000} /></Field>
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Stage" required><Select name="stage" defaultValue={profile?.stage ?? "building"}>{STAGE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
-            <Field label="Timezone" hint="Used to display scheduled times.">
-              <Input name="timezone" defaultValue={profile?.timezone ?? "UTC"} maxLength={60} />
+            <Field label="Time zone" hint="For example Africa/Nairobi. Posts are scheduled and shown in this zone, and quiet hours follow it.">
+              <Input name="timeZone" defaultValue={timeZone} maxLength={60} />
             </Field>
           </div>
           <Field label="Problem solved" required><Textarea name="problem" defaultValue={profile?.problem ?? ""} rows={2} maxLength={1000} /></Field>

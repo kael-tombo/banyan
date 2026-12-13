@@ -82,6 +82,8 @@ jobs:
         run: npx tsx scripts/credits-concurrency.ts
       - name: Publication status sync and cancel (BOS-027/029)
         run: npx tsx scripts/publication-sync-check.ts
+      - name: Failure paths (US-075)
+        run: npx tsx scripts/failure-paths-check.ts
       # R2: the research task through the embedded OpenCode runtime, with a scripted model (no key, no
       # cost), including killing the worker mid-run. The CI database is throwaway.
       - name: OpenCode agent runtime end to end

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidTimeZone } from "@/lib/time-zone";
 import type { DraftFlag } from "@/lib/content/checks";
 
 /**
@@ -159,14 +160,6 @@ function localParts(d: Date, timeZone: string): { date: string; hour: number } {
   return { date: `${get("year")}-${get("month")}-${get("day")}`, hour: Number(get("hour")) };
 }
 
-export function validTimeZone(tz: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: tz });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 function inQuiet(hour: number, q: AutonomyPolicy["quietHours"]): boolean {
   if (!q) return false;
@@ -182,7 +175,7 @@ const STEP = 15 * 60_000;
  * Null when nothing fits within 14 days.
  */
 export function nextSlot(now: Date, p: AutonomyPolicy, timeZone: string, channelTimes: Date[]): Date | null {
-  const tz = validTimeZone(timeZone) ? timeZone : "UTC";
+  const tz = isValidTimeZone(timeZone) ? timeZone : "UTC";
   let t = Math.ceil((now.getTime() + STEP) / STEP) * STEP;
   const limit = now.getTime() + 14 * 24 * 3_600_000;
   const byDate = new Map<string, number>();

@@ -1,3 +1,5 @@
+import { formatInZone } from "@/lib/time-zone";
+
 /**
  * One plain-language reading of a publication, used on every page that shows
  * one (blocker 09): what happened, in words a founder uses, and the single next
@@ -30,6 +32,9 @@ export type PlainState = { label: string; tone: Tone; detail: string; next: Next
 const providerName = (p: string) => (p === "socialflow" ? "SocialFlow.ai" : p === "manual" ? "you" : p);
 const when = (d: Date | string | null) => (d ? new Date(d) : undefined);
 
+/** Provider messages often lack a full stop; without one the next sentence runs into them. */
+const sentence = (s: string) => (/[.!?…]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
+
 /** Error text from a failed attempt, read for the cause a founder can act on. */
 export function causeOf(lastError: string | null): "auth" | "rate" | "content" | "unconfirmed_cancelled" | "unconfirmed_open" | "provider_failed" | "unknown" {
   const e = (lastError ?? "").toLowerCase();
@@ -43,7 +48,7 @@ export function causeOf(lastError: string | null): "auth" | "rate" | "content" |
   return "unknown";
 }
 
-export function describePublication(p: PublicationLike): PlainState {
+export function describePublication(p: PublicationLike, timeZone = "UTC"): PlainState {
   const via = providerName(p.provider);
   switch (p.status) {
     case "published":
@@ -56,16 +61,16 @@ export function describePublication(p: PublicationLike): PlainState {
     case "scheduled": {
       const at = when(p.scheduledFor);
       if (p.externalId) {
-        return { label: "Waiting for confirmation", tone: "pending", detail: `${via} has the post but has not confirmed it is live. Banyan checks again${at ? ` at ${at.toLocaleString()}` : " shortly"} and marks it live only when ${via} confirms.`, next: { kind: "wait", until: at } };
+        return { label: "Waiting for confirmation", tone: "pending", detail: `${via} has the post but has not confirmed it is live. Banyan checks again${at ? ` at ${formatInZone(at, timeZone)}` : " shortly"} and marks it live only when ${via} confirms.`, next: { kind: "wait", until: at } };
       }
       if (p.lastError && p.attempts > 0) {
-        return { label: "Retrying", tone: "warn", detail: `Attempt ${p.attempts} did not go through: ${p.lastError} Banyan tries again${at ? ` at ${at.toLocaleString()}` : " shortly"}.`, next: { kind: "wait", until: at } };
+        return { label: "Retrying", tone: "warn", detail: `Attempt ${p.attempts} did not go through: ${sentence(p.lastError)} Banyan tries again${at ? ` at ${formatInZone(at, timeZone)}` : " shortly"}.`, next: { kind: "wait", until: at } };
       }
-      return { label: "Scheduled", tone: "pending", detail: at ? `Goes out at ${at.toLocaleString()}.` : "Scheduled.", next: { kind: "wait", until: at } };
+      return { label: "Scheduled", tone: "pending", detail: at ? `Goes out at ${formatInZone(at, timeZone)}.` : "Scheduled.", next: { kind: "wait", until: at } };
     }
     case "failed": {
       const cause = causeOf(p.lastError);
-      const reason = p.lastError ? ` ${p.lastError}` : "";
+      const reason = p.lastError ? ` ${sentence(p.lastError)}` : "";
       if (cause === "auth") return { label: "Not sent: account needs reconnecting", tone: "bad", detail: `The connected account was refused.${reason}`, next: { kind: "reconnect", href: "/app/connections" } };
       if (cause === "content") return { label: "Not sent: the post was refused", tone: "bad", detail: `The platform refused this copy.${reason} Edit it (it goes back to review), then publish again.`, next: { kind: "review" } };
       if (cause === "unconfirmed_open") return { label: "Unconfirmed", tone: "warn", detail: `${via} never confirmed this post and may still publish it. Retrying first checks what happened, so it is not posted twice.`, next: { kind: "retry" } };

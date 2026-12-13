@@ -19,7 +19,7 @@ export default async function WorkspacePage() {
           Your profile has no product name yet. Generation, planning, and content scoring will not treat these fields as available until you save them.
         </p>
       )}
-      <WorkspaceProfileForm profile={ctx.profile} workspaceName={ctx.workspace.name} isSelf={ctx.workspace.isSelf} />
+      <WorkspaceProfileForm profile={ctx.profile} workspaceName={ctx.workspace.name} isSelf={ctx.workspace.isSelf} timeZone={ctx.workspace.timeZone} />
       <div className="mt-6">
         <h2 className="mb-2 text-sm font-semibold text-charcoal">Selected channels</h2>
         <p className="flex flex-wrap gap-2">
