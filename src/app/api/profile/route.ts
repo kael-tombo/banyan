@@ -8,6 +8,7 @@ import { Prisma } from "@prisma/client";
 import { approvalState, editBump, markUserFields } from "@/lib/product/profile-review";
 import { isValidTimeZone } from "@/lib/onboarding/stages";
 import { GOAL_KEYS } from "@/lib/strategy/preferences";
+import { brandVoiceSchema } from "@/lib/brand-voice";
 import { markStage } from "@/lib/onboarding/progress";
 
 const schema = z.object({
@@ -24,27 +25,11 @@ const schema = z.object({
   // Saved on the workspace: scheduling, the calendar and the autopilot all read it there (US-019).
   timeZone: z.string().trim().max(60).refine(isValidTimeZone, "Unknown time zone. Use a name like Africa/Nairobi.").optional(),
   channels: z.array(z.enum(["x", "linkedin", "shortvideo"])).min(1).max(3).optional(),
-  brandVoice: z
-    .object({
-      tone: z.string().trim().min(1).max(200),
-      language: z.string().trim().min(1).max(60),
-      themes: z.string().trim().max(500).optional().or(z.literal("")),
-      avoid: z.string().trim().max(500).optional().or(z.literal("")),
-      cta: z.string().trim().max(200).optional().or(z.literal("")),
-      approvalPreference: z.enum(["manual_everything", "manual_external_only"]).default("manual_everything"),
-    })
-    .optional(),
+  brandVoice: brandVoiceSchema.optional(),
 });
 
 const brandVoiceUpdate = z.object({
-  brandVoice: z.object({
-    tone: z.string().trim().min(1).max(200),
-    language: z.string().trim().min(1).max(60),
-    themes: z.string().trim().max(500).optional().or(z.literal("")),
-    avoid: z.string().trim().max(500).optional().or(z.literal("")),
-    cta: z.string().trim().max(200).optional().or(z.literal("")),
-    approvalPreference: z.enum(["manual_everything", "manual_external_only"]).default("manual_everything"),
-  }),
+  brandVoice: brandVoiceSchema,
 });
 
 /** GET: read the workspace's product profile (read-only, own workspace only). */

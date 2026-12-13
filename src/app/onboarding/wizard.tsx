@@ -496,7 +496,7 @@ function VoiceStep({ state, setState }: { state: StepState; setState: (fn: (s: S
     <fieldset className="flex flex-col gap-4">
       <StepIntro step="6" title="How should it sound?" body="Applied to every generated draft. You review everything before publishing — approval is enforced in the backend, not just the UI." icon={<Eye size={18} className="text-forest" />} />
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Tone" required htmlFor="onb-tone">
+        <Field label="Tone" hint="Up to three, separated by commas." required htmlFor="onb-tone">
           <Input id="onb-tone" value={v.tone} onInput={set("tone")} placeholder="direct, plain-spoken" maxLength={200} />
         </Field>
         <Field label="Language" required htmlFor="onb-lang">
@@ -506,8 +506,8 @@ function VoiceStep({ state, setState }: { state: StepState; setState: (fn: (s: S
       <Field label="Content themes" hint="Comma-separated topics to rotate.">
         <Textarea id="onb-themes" value={v.themes} onInput={set("themes")} rows={2} maxLength={500} />
       </Field>
-      <Field label="Topics to avoid">
-        <Textarea id="onb-avoid" value={v.avoid} onInput={set("avoid")} rows={2} maxLength={500} placeholder="e.g. competitor bashing, politics, hype claims" />
+      <Field label="Words and claims to ban" hint="Separate them with commas. A draft that contains one is flagged before you review it.">
+        <Textarea id="onb-avoid" value={v.avoid} onInput={set("avoid")} rows={2} maxLength={500} placeholder="revolutionary, game-changer, guaranteed" />
       </Field>
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Preferred call to action" htmlFor="onb-cta">

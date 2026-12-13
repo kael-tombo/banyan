@@ -1,3 +1,4 @@
+import { messagingRules, readBrandVoice } from "@/lib/brand-voice";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { contextBlock, loadBusinessContext, safeJSON } from "@/lib/agents/handlers/common";
@@ -188,7 +189,7 @@ export async function proposeChatPost(workspaceId: string, input: ChatPostInput)
   await assertAgentsMayAct(workspaceId);
   const title = (input.title ?? "").trim().slice(0, 160) || `${CHANNEL_META[channel].label} ${format} from chat`;
   const profile = await prisma.productProfile.findUnique({ where: { workspaceId }, select: { brandVoice: true } });
-  const voice = safeJSON<Voice>(profile?.brandVoice ?? "{}", {});
+  const voice = readBrandVoice(profile?.brandVoice);
   const flags = checkDraft({ channel, format, body, banned: bannedTerms(voice.avoid) });
   const dedupeKey = proposalKey("draft", [channel, format, body]);
   return saveProposal(workspaceId, {
@@ -308,7 +309,6 @@ export async function countTaskNotes(workspaceId: string, taskId: string): Promi
 /** What a drafting task is about. Comes from the task, never from the model. */
 export type DraftTask = { taskId: string; channel?: string; format?: string; campaignId?: string };
 
-type Voice = { tone?: string; language?: string; avoid?: string; cta?: string };
 
 function draftTarget(task: DraftTask): { channel: Channel; format: string } {
   if (!task.channel || !isChannel(task.channel) || !task.format || !isFormatFor(task.channel, task.format)) {
@@ -327,7 +327,7 @@ export async function channelRules(workspaceId: string, task: DraftTask): Promis
     prisma.productProfile.findUnique({ where: { workspaceId } }),
     task.campaignId ? prisma.campaign.findFirst({ where: { id: task.campaignId, workspaceId } }) : null,
   ]);
-  const voice = safeJSON<Voice>(profile?.brandVoice ?? "{}", {});
+  const voice = readBrandVoice(profile?.brandVoice);
   const banned = bannedTerms(voice.avoid);
   return [
     `Channel: ${CHANNEL_META[channel].label}; format: ${format}.`,
@@ -335,6 +335,7 @@ export async function channelRules(workspaceId: string, task: DraftTask): Promis
     `Length limit: ${draftLimit(channel, format)} characters${channel === "x" && format === "thread" ? " per post; separate posts with a blank line" : ""}.`,
     `Brand voice: tone ${voice.tone || "direct, plain-spoken"}; language ${voice.language || "English"}.`,
     banned.length ? `Never use these terms: ${banned.join(", ")}.` : "",
+    ...messagingRules(voice),
     `Call to action: ${voice.cta || campaign?.cta || "Try the product"}.`,
     campaign ? `Campaign: ${campaign.name} (objective: ${campaign.objective}).` : "",
     campaign?.keyMessage ? `Key message: ${campaign.keyMessage}` : "",
@@ -395,7 +396,7 @@ export async function proposeDraft(workspaceId: string, task: DraftTask, input: 
     }
   }
   const profile = await prisma.productProfile.findUnique({ where: { workspaceId }, select: { brandVoice: true } });
-  const checks = checkDraft({ channel, format, body, banned: bannedTerms(safeJSON<Voice>(profile?.brandVoice ?? "{}", {}).avoid) }).map((f) => f.message);
+  const checks = checkDraft({ channel, format, body, banned: bannedTerms(readBrandVoice(profile?.brandVoice).avoid) }).map((f) => f.message);
   return { id, length: body.length, checks };
 }
 

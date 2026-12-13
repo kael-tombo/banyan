@@ -9,6 +9,7 @@ import { Prisma } from "@prisma/client";
 import { requireRole } from "@/lib/permissions";
 import { markStage } from "@/lib/onboarding/progress";
 import { isValidTimeZone } from "@/lib/onboarding/stages";
+import { brandVoiceSchema, readBrandVoice } from "@/lib/brand-voice";
 import { CHANNELS } from "@/lib/formats";
 import { preferredChannels } from "@/lib/strategy/facts";
 import { audiencesOf, GOAL_KEYS, preferencesInput, readPreferences } from "@/lib/strategy/preferences";
@@ -60,14 +61,7 @@ const stepSchema = z.discriminatedUnion("step", [
   }),
   z.object({
     step: z.literal("voice"),
-    data: z.object({
-      tone: z.string().trim().min(3).max(200),
-      language: z.string().trim().min(2).max(60),
-      themes: z.union([z.string().trim().max(500), z.literal("")]).optional(),
-      avoid: z.union([z.string().trim().max(500), z.literal("")]).optional(),
-      cta: z.union([z.string().trim().max(200), z.literal("")]).optional(),
-      approvalPreference: z.enum(["manual_everything", "manual_external_only"]).default("manual_everything"),
-    }),
+    data: brandVoiceSchema,
   }),
 ]);
 
@@ -136,7 +130,8 @@ Geography/market: ${data.geography || "not specified"}`,
     update.channels = JSON.stringify(data.channels);
   }
   if (step === "voice") {
-    update.brandVoice = JSON.stringify(data);
+    // The wizard asks for less than the Workspace page: what it leaves out is kept.
+    update.brandVoice = JSON.stringify({ ...readBrandVoice(existing?.brandVoice), ...data });
   }
 
   const saved = await prisma.productProfile.upsert({

@@ -1,3 +1,4 @@
+import { readBrandVoice } from "@/lib/brand-voice";
 import { generationMetaJson } from "@/lib/content/generation-meta";
 import { syncCampaignLifecycle } from "@/lib/campaign/lifecycle-service";
 import { routedProvider } from "@/lib/model/router";
@@ -219,7 +220,7 @@ async function writeDraft(
   }
   const partialId = agentDraft && !agentDraft.ok ? agentDraft.itemId : null;
 
-  const voice = safeJSON<{ tone?: string; language?: string; themes?: string; avoid?: string; cta?: string }>(biz.profile.brandVoice ?? "{}", {});
+  const voice = readBrandVoice(biz.profile.brandVoice);
   const result = await generateContent({
     channel,
     format,

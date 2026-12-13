@@ -1,3 +1,4 @@
+import { messagingRules, type BrandVoice } from "@/lib/brand-voice";
 import { z } from "zod";
 import { completeValidated, AIError, extractJSON, type AIProvider } from "@/lib/ai/provider";
 import { CHANNEL_META, isChannel, isFormatFor, type Channel } from "@/lib/formats";
@@ -281,13 +282,7 @@ export type ContentGenRequest = {
     audiencePain?: string;
     proof?: string[];
   };
-  brandVoice: {
-    tone?: string;
-    language?: string;
-    themes?: string;
-    avoid?: string;
-    cta?: string;
-  };
+  brandVoice: BrandVoice;
   /** Concluded-experiment lines from priorLearningLines — the loop's memory. */
   learning?: string[];
   instruction?: string; // for improve-hook / shorten / change-tone / adapt operations
@@ -403,7 +398,7 @@ export async function generateContent(req: ContentGenRequest): Promise<{ body: s
     "You are Banyan.ai's content drafting assistant. You draft channel-appropriate content for founders.",
     "Rules:",
     "- Use ONLY the facts provided. Do not invent testimonials, metrics, traction, or research.",
-    "- Respect any topics to avoid.",
+    "- Follow the brand voice and the messaging rules. Banned words and claims never appear.",
     "- Write in the requested language.",
     "- Never claim results that were not given to you. Use no numbers, prices or amounts unless they appear in the facts.",
     "- Do not write URLs, @handles or placeholders such as [link] or [name]. Banyan attaches the tracked link itself.",
@@ -427,7 +422,8 @@ export async function generateContent(req: ContentGenRequest): Promise<{ body: s
     `Call to action: ${req.brandVoice.cta || req.campaign?.cta || "Try the product"}`,
     `Brand voice — tone: ${req.brandVoice.tone || "direct, plain-spoken"}, language: ${req.brandVoice.language || "English"}`,
     req.brandVoice.themes ? `Content themes: ${req.brandVoice.themes}` : "",
-    req.brandVoice.avoid ? `Topics to avoid: ${req.brandVoice.avoid}` : "",
+    req.brandVoice.avoid ? `Never use these words or claims, or anything close to them: ${req.brandVoice.avoid}` : "",
+    ...messagingRules(req.brandVoice),
     ...(req.learning && req.learning.length > 0
       ? [
           "Prior learning from concluded experiments in this workspace (recorded conclusions, not proof — apply the lesson, never restate an inconclusive result as a win):",

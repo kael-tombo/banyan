@@ -31,8 +31,6 @@ export function WorkspaceProfileForm({ profile, workspaceName, isSelf, timeZone 
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const voice = typeof profile?.brandVoice === "string" ? JSON.parse(profile.brandVoice || "{}") : {};
-
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true); setError(null); setSaved(null);

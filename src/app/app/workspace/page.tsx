@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db";
 import { requireWorkspaceServer } from "@/lib/workspace";
 import { PageHeader, Badge } from "@/components/ui";
 import { WorkspaceProfileForm, ChannelBadge } from "./form";
+import { BrandVoiceForm } from "./brand-voice-form";
+import { readBrandVoice } from "@/lib/brand-voice";
 import { DistributionPreferencesForm } from "@/components/distribution-preferences";
 import { preferredChannels } from "@/lib/strategy/facts";
 import { audiencesOf, readPreferences } from "@/lib/strategy/preferences";
@@ -23,6 +25,11 @@ export default async function WorkspacePage() {
         </p>
       )}
       <WorkspaceProfileForm profile={ctx.profile} workspaceName={ctx.workspace.name} isSelf={ctx.workspace.isSelf} timeZone={ctx.workspace.timeZone} />
+      {ctx.profile && (
+        <div className="mt-6">
+          <BrandVoiceForm voice={readBrandVoice(ctx.profile.brandVoice)} />
+        </div>
+      )}
       <div className="mt-6">
         <DistributionPreferencesForm channels={channels} preferences={preferences} audiences={audiencesOf(ctx.profile?.audience)} />
       </div>
