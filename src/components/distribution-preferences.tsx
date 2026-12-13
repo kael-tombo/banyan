@@ -23,17 +23,18 @@ export async function savePreferences(data: { channels?: string[] } & Partial<{ 
 export function CadenceSelect({ channel, value, onChange }: { channel: string; value?: number; onChange: (n: number | undefined) => void }) {
   const label = CHANNEL_META[channel as Channel]?.label ?? channel;
   return (
+    <div className="w-full sm:w-64">
     <Select
       aria-label={`${label}: posts per week`}
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value ? Number(e.target.value) : undefined)}
-      className="w-auto"
     >
       <option value="">Let Banyan choose how often</option>
       {Array.from({ length: MAX_POSTS_PER_WEEK }, (_, i) => i + 1).map((n) => (
         <option key={n} value={n}>{n} post{n === 1 ? "" : "s"} per week</option>
       ))}
     </Select>
+    </div>
   );
 }
 
