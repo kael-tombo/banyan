@@ -71,6 +71,8 @@ x-app-env: &app-env
   SOCIALFLOW_VERIFIED: ${SOCIALFLOW_VERIFIED:-false}
   SOCIALFLOW_ALLOW_PRIVATE_NETWORK: ${SOCIALFLOW_ALLOW_PRIVATE_NETWORK:-false}
   SOCIALFLOW_TRANSPORT: ${SOCIALFLOW_TRANSPORT:-rest}
+  # Same value as SocialFlow Lite's WEBHOOK_SECRET. Empty: signed events are refused and Banyan polls.
+  SOCIALFLOW_WEBHOOK_SECRET: ${SOCIALFLOW_WEBHOOK_SECRET:-}
 
 services:
   postgres:
@@ -173,6 +175,9 @@ services:
       LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
       X_CONSUMER_KEY: ${X_CONSUMER_KEY:-}
       X_CONSUMER_SECRET: ${X_CONSUMER_SECRET:-}
+      # Lite needs both or neither, so the one secret turns on both.
+      WEBHOOK_URL: ${SOCIALFLOW_WEBHOOK_SECRET:+http://web:3000/api/webhooks/socialflow}
+      WEBHOOK_SECRET: ${SOCIALFLOW_WEBHOOK_SECRET:-}
     ports:
       - "${SFL_PORT:-8080}:8080"
     volumes:

@@ -63,6 +63,9 @@ const envSchema = z.object({
   // The signing secret Stripe gives the webhook endpoint. Empty: deliveries are
   // refused (503) rather than trusted, and no plan credits are granted.
   STRIPE_WEBHOOK_SECRET: z.string().default(""),
+  // The secret SocialFlow Lite signs its webhooks with (its WEBHOOK_SECRET). Empty:
+  // deliveries are refused (503) and Banyan keeps learning outcomes by polling.
+  SOCIALFLOW_WEBHOOK_SECRET: z.string().default(""),
   WORKER_SECRET: z.string().default(DEV_WORKER_SECRET),
   // Daily cap on live managed-model calls per workspace (quota applies to live
   // calls only; the labeled template fallback is never quota-limited). One

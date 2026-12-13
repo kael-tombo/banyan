@@ -217,3 +217,15 @@ Focused review of every onboarding story against the code. The onboarding epic i
 **Verified against code**: onboarding completes when the first cycle starts (`POST /api/profile` sets `onboardingCompletedAt`, applies the browser zone while the workspace holds the default, records `onboarding_complete`); stage marks converge from wizard saves, analysis, campaign creation and first publication (`markStage` in onboarding, analysis-runner, campaigns, publishing); the landing hero prefills the intake URL (`?url=`); "Look around first" never gates.
 
 **Remaining onboarding gaps (open stories)**: US-019 time-zone display, US-026 guidelines, US-039 frequency/formats, US-010/011 production email verification, US-077 landing promise copy.
+
+## Signed SocialFlow webhooks (US-036, 2026-12-13)
+
+**Done**
+- `POST /api/webhooks/socialflow`: HMAC-SHA256 over the raw body, 300 s window, one row per event id. 503 without a secret, 401 on a bad signature, 500 (so Lite redelivers) when applying fails.
+- An event never decides an outcome. It brings the publication's next status read forward; SocialFlow's own answer still decides. A forged event can at worst cause one early read.
+- "Reconnect" and "expiring" account events become an activity entry in each workspace whose own key can see that account.
+- Config: `SOCIALFLOW_WEBHOOK_SECRET` (one variable turns both sides on in docker-compose; `WEBHOOK_URL` + `WEBHOOK_SECRET` on the standalone SocialFlow server). Unset, polling works as before.
+
+**Left**
+- SocialFlow Lite's sender is on `feat/linkedin-refresh-and-webhooks`; merge it into `socialflow-lite` (the branch Docker and CI build). Until then CI prints SKIP for the delivery check.
+- A post Banyan gave up on that later goes out is still only noticed when someone retries it (`checkPriorAttempts`).

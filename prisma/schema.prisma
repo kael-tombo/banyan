@@ -895,6 +895,14 @@ model BillingSubscription {
   @@index([workspaceId, status])
 }
 
+/// One row per SocialFlow webhook event already handled, keyed by its event id
+/// (ADR-07: delivery is at least once), so a redelivery is recognised.
+model SocialFlowEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now())
+}
+
 /// One row per Stripe event already applied, keyed by Stripe's event id, so a
 /// retried delivery is recognised instead of running the handler again.
 model BillingEvent {

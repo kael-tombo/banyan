@@ -3,7 +3,7 @@
   "source": "scripts/backlog/stories-*.mjs",
   "totals": {
     "stories": 86,
-    "done": 59,
+    "done": 60,
     "ready": 2,
     "backlog": 10,
     "blocked": 1
@@ -2009,9 +2009,9 @@
       "epic": "SocialFlow.ai integration",
       "code": "SF",
       "priority": "P2",
-      "status": "In Progress",
+      "status": "Done",
       "sprint": 5,
-      "wave": 1,
+      "wave": 0,
       "stage": 7,
       "stageName": "Stage 7 — Execute",
       "story": {
@@ -2046,7 +2046,7 @@
       "technicalImplementation": {
         "frontend": "None",
         "backend": "webhook route",
-        "database": "WebhookEvent(id unique)",
+        "database": "SocialFlowEvent(id unique)",
         "integration": "SocialFlow.ai",
         "jobs": "None"
       },
@@ -2057,7 +2057,7 @@
         "external": "n/a",
         "retry": "replay ignored"
       },
-      "evidence": "2026-12: src/lib/distribution/socialflow/webhook.ts (signSocialFlow, verifySocialFlowSignature, MAX_AGE_SECONDS=300, timing-safe compare) and migration 20261211120000_socialflow_events on branch feat/socialflow-webhooks; deps injected for testability; the handler re-reads via attemptNow/fillUrl. Not yet merged or wired into the route",
+      "evidence": "2026-12-13: POST /api/webhooks/socialflow; tests/socialflow-webhook.test.ts (signature, window, dedupe, 401/503/500); scripts/publication-sync-check.ts section 7 on real Postgres (an event brings the next status read forward, a forged one publishes nothing, a duplicate is applied once); scripts/socialflow-integration-check.ts verifies real deliveries from SocialFlow Lite built from source. Lite sends them from branch feat/linkedin-refresh-and-webhooks, not yet merged into socialflow-lite; until then Banyan polls",
       "blocker": null
     },
     {

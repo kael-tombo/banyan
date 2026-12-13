@@ -144,6 +144,7 @@ LINKEDIN_CLIENT_ID=… LINKEDIN_CLIENT_SECRET=… X_CONSUMER_KEY=… X_CONSUMER_
 SOCIALFLOW_API_URL=http://socialflow:8080   # Banyan reaches it on the private Compose network
 SOCIALFLOW_ALLOW_PRIVATE_NETWORK=true
 SOCIALFLOW_TRANSPORT=rest                    # the default (ADR-06); mcp carries the same contract
+SOCIALFLOW_WEBHOOK_SECRET=$(openssl rand -hex 32)  # optional: Lite reports outcomes at once; unset, Banyan polls
 
 docker compose --profile socialflow up -d --build
 docker compose exec socialflow /socialflow-lite doctor                      # what to enter in each developer console

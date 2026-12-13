@@ -69,16 +69,32 @@ export async function backfillPublishedUrls(now = new Date(), limit = 20): Promi
     take: limit,
   });
   let filled = 0;
-  for (const p of rows) {
-    const provider = p.connection ? providerFor(p.connection.adapter) : null;
-    if (!provider || !p.connection || !p.externalId) continue;
-    const st = await provider.getStatus({ workspaceId: p.contentItem.workspaceId, credentials: credentialsFromConnection(p.connection) }, p.externalId);
-    if (st.ok && st.value.state === "published" && st.value.url && isHttpUrl(st.value.url)) {
-      await prisma.publication.update({ where: { id: p.id }, data: { externalUrl: st.value.url } });
-      filled++;
-    }
-  }
+  for (const p of rows) if (await fillUrlFromProvider(p)) filled++;
   return { checked: rows.length, filled };
+}
+
+/** Ask the provider for one confirmed post's live URL and store it. False when it has none to give. */
+async function fillUrlFromProvider(p: {
+  id: string;
+  externalId: string | null;
+  connection: { adapter: string; configEncrypted: string } | null;
+  contentItem: { workspaceId: string };
+}): Promise<boolean> {
+  const provider = p.connection ? providerFor(p.connection.adapter) : null;
+  if (!provider || !p.connection || !p.externalId) return false;
+  const st = await provider.getStatus({ workspaceId: p.contentItem.workspaceId, credentials: credentialsFromConnection(p.connection) }, p.externalId);
+  if (!st.ok || st.value.state !== "published" || !st.value.url || !isHttpUrl(st.value.url)) return false;
+  await prisma.publication.update({ where: { id: p.id }, data: { externalUrl: st.value.url } });
+  return true;
+}
+
+/** The same fill for one publication, when SocialFlow says it has news (US-036). */
+export async function fillPublishedUrl(publicationId: string): Promise<boolean> {
+  const p = await prisma.publication.findFirst({
+    where: { id: publicationId, status: "published", manual: false, externalUrl: null, connection: { status: { notIn: ["error", "removed"] } } },
+    include: { connection: true, contentItem: { select: { workspaceId: true } } },
+  });
+  return p ? fillUrlFromProvider(p) : false;
 }
 
 function isHttpUrl(u: string): boolean {

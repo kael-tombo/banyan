@@ -467,7 +467,7 @@ export const storiesA = [
     evidence: "2026-11/12: an accepted-but-unconfirmed post keeps its SocialFlow id and is reconciled by status (C7) instead of resent; the sweep fills missing live URLs (src/lib/publishing/status-sync.ts; tests/publication-status-sync.test.ts; scripts/publication-sync-check.ts 12/12 on Postgres in CI; CI job 'Publication status sync and cancel (BOS-027/029)')",
   },
   {
-    id: "US-036", epic: "SocialFlow.ai integration", code: "SF", priority: "P2", status: "In Progress", sprint: 5,
+    id: "US-036", epic: "SocialFlow.ai integration", code: "SF", priority: "P2", status: "Done", sprint: 5,
     title: "Receive signed status webhooks from SocialFlow.ai",
     as: "the platform", want: "to accept status pushes from SocialFlow.ai", so: "status updates arrive without polling",
     context: "SocialFlow Lite emits signed webhooks (ADR-07). Banyan verifies HMAC-SHA256 with a 300 s timestamp window and re-reads the post through the normal publication path — an event is a reason to look again, never the record itself.",
@@ -475,9 +475,9 @@ export const storiesA = [
     nfr: ["Security: reject unsigned, stale or replayed events"],
     ac: ["Given a valid signed event, When it arrives twice, Then it is applied once"],
     deps: { stories: ["US-035"], optional: [], external: ["SocialFlow.ai C8"], infra: [], api: ["SocialFlow.ai webhooks"] },
-    impl: { frontend: "None", backend: "webhook route", database: "WebhookEvent(id unique)", integration: "SocialFlow.ai", jobs: "None" },
+    impl: { frontend: "None", backend: "webhook route", database: "SocialFlowEvent(id unique)", integration: "SocialFlow.ai", jobs: "None" },
     tests: { happy: "signed event applied", validation: "bad signature 401", authorization: "event for unknown workspace ignored", external: "n/a", retry: "replay ignored" },
-    evidence: "2026-12: src/lib/distribution/socialflow/webhook.ts (signSocialFlow, verifySocialFlowSignature, MAX_AGE_SECONDS=300, timing-safe compare) and migration 20261211120000_socialflow_events on branch feat/socialflow-webhooks; deps injected for testability; the handler re-reads via attemptNow/fillUrl. Not yet merged or wired into the route",
+    evidence: "2026-12-13: POST /api/webhooks/socialflow; tests/socialflow-webhook.test.ts (signature, window, dedupe, 401/503/500); scripts/publication-sync-check.ts section 7 on real Postgres (an event brings the next status read forward, a forged one publishes nothing, a duplicate is applied once); scripts/socialflow-integration-check.ts verifies real deliveries from SocialFlow Lite built from source. Lite sends them from branch feat/linkedin-refresh-and-webhooks, not yet merged into socialflow-lite; until then Banyan polls",
   },
   {
     id: "US-037", epic: "SocialFlow.ai integration", code: "SF", priority: "P0", status: "Ready", sprint: 4,

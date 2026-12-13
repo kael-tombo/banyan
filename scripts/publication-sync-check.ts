@@ -10,6 +10,8 @@ import { encryptSecret } from "@/lib/crypto";
 import { registerProvider } from "@/lib/distribution/providers";
 import type { DistributionProvider } from "@/lib/distribution/types";
 import { attemptPublication, executePublication } from "@/lib/publishing/publish";
+import { applySocialFlowEvent } from "@/lib/distribution/socialflow/webhook";
+import { socialFlowWebhookDeps } from "@/lib/distribution/socialflow/webhook-deps";
 import { backfillPublishedUrls, cancelPendingPublication } from "@/lib/publishing/status-sync";
 
 type State = "queued" | "scheduled" | "published" | "failed" | "cancelled";
@@ -17,6 +19,7 @@ const script = {
   publishAnswer: "queued" as State,
   status: new Map<string, { state: State; url?: string }>(),
   cancelRefused: false,
+  accounts: "ok" as "ok" | "down",
   calls: [] as string[],
 };
 const unsupported = async () => ({ ok: false as const, error: { code: "unsupported" as const, message: "n/a", retryable: false } });
@@ -26,7 +29,11 @@ const fake: DistributionProvider = {
   enabled: () => true,
   validateCredentials: async () => ({ ok: true, detail: "ok", channels: ["linkedin"] }),
   connectAccount: unsupported,
-  listAccounts: unsupported,
+  async listAccounts() {
+    if (script.accounts === "down") return { ok: false, error: { code: "provider_unavailable", message: "down", retryable: true } };
+    const capabilities = { publish: true, schedule: true, analytics: false, formats: ["post"], maxLength: 3000 };
+    return { ok: true, value: [{ id: "acc-1", platform: "linkedin", handle: "Ada", status: "active", tokenExpiresAt: null, capabilities }] };
+  },
   getCapabilities: unsupported,
   revokeAccount: unsupported,
   async publish(req) {
@@ -181,6 +188,50 @@ async function main() {
     const bf = await backfillPublishedUrls();
     pe = await pub(pe.id);
     check(bf.filled >= 1 && pe.externalUrl === "https://www.linkedin.com/feed/update/urn:li:share:43/", "the sweep fills the live URL", JSON.stringify(bf));
+
+    // 7. SocialFlow webhooks (US-036): an event brings the next check forward; the status read still decides.
+    const deps = socialFlowWebhookDeps("scripted");
+    const eventIds: string[] = [];
+    const send = (type: string, data: Record<string, unknown>, id = `evt-${stamp}-${eventIds.length}`) => {
+      eventIds.push(id);
+      return applySocialFlowEvent({ id, type, data }, deps);
+    };
+    try {
+      script.publishAnswer = "queued";
+      const w = await approved("Confirmed by webhook");
+      const rw = await attemptPublication({ contentItemId: w.id, workspaceId: ws.id, connectionId: conn.id, mode: "now" });
+      let pw = await pub(rw.publicationId!);
+      check(pw.status === "scheduled" && pw.scheduledFor! > new Date(), "before the event, the next check is in the future");
+
+      // Forged or premature: SocialFlow itself still says queued, so nothing is published.
+      script.status.set(pw.externalId!, { state: "queued" });
+      await send("social.content.published", { post_id: pw.externalId });
+      pw = await pub(pw.id);
+      check(pw.status === "scheduled" && pw.scheduledFor! > new Date(), "an event SocialFlow does not confirm publishes nothing", pw.status);
+
+      script.status.set(pw.externalId!, { state: "published", url: "https://www.linkedin.com/feed/update/urn:li:share:45/" });
+      script.calls.length = 0;
+      const applied = await send("social.content.published", { post_id: pw.externalId }, `evt-${stamp}-pub`);
+      pw = await pub(pw.id);
+      check(applied.outcome === "applied" && pw.status === "published" && pw.externalUrl?.endsWith("share:45/") === true, "the event publishes it at once, with its URL", `${applied.outcome} ${pw.status}`);
+      check(!script.calls.some((c) => c.startsWith("publish:")), "the event never sends the post again");
+      const dup = await send("social.content.published", { post_id: pw.externalId }, `evt-${stamp}-pub`);
+      check(dup.outcome === "duplicate", "the same event delivered twice is applied once", dup.outcome);
+
+      const stranger = await send("social.content.published", { post_id: "ext-nobody" });
+      check(stranger.outcome === "ignored", "an event for a post Banyan never sent is ignored");
+
+      const notes = () => prisma.activityEvent.count({ where: { workspaceId: ws.id, type: "connection", summary: { contains: "needs to be reconnected" } } });
+      script.accounts = "down";
+      const account = { account_id: "acc-1", platform: "linkedin", handle: "Ada" };
+      const refusedNote = await send("social.account.reconnect_required", account, `evt-${stamp}-acc`).then(() => false, () => true);
+      check(refusedNote && (await notes()) === 0 && !(await deps.alreadyHandled(`evt-${stamp}-acc`)), "an account event SocialFlow cannot back up yet is left for redelivery");
+      script.accounts = "ok";
+      const noted = await send("social.account.reconnect_required", account, `evt-${stamp}-acc`);
+      check(noted.outcome === "applied" && (await notes()) === 1, "its redelivery tells the workspace that holds the account, once", noted.detail ?? "");
+    } finally {
+      await prisma.socialFlowEvent.deleteMany({ where: { id: { in: eventIds } } });
+    }
   } finally {
     await prisma.modelCall.deleteMany({ where: { workspaceId: ws.id } });
     await prisma.workspace.delete({ where: { id: ws.id } });

@@ -14,11 +14,13 @@
  * Needs Go. Starts processes on free local ports and stops them at the end.
  */
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
 import { SocialFlowProvider } from "../src/lib/distribution/socialflow/adapter";
+import { verifySocialFlowSignature } from "../src/lib/distribution/socialflow/webhook";
 import { mcpTransport, resetMcpSessions } from "../src/lib/distribution/socialflow/mcp-transport";
 import { operatorFetch } from "../src/lib/net/safe-fetch";
 
@@ -65,12 +67,34 @@ async function main() {
   const [providerPort, litePort] = [await freePort(), await freePort()];
   const lite = `http://localhost:${litePort}`;
   const providers = `http://127.0.0.1:${providerPort}`;
+  // Lite's signed webhooks, received by a stand-in endpoint and verified with Banyan's own code (US-036).
+  const sendsWebhooks = fs.existsSync(path.join(liteDir, "internal", "server", "webhooks.go"));
+  const webhookSecret = "cd".repeat(32);
+  const deliveries: { verified: boolean; type: string; postId: unknown }[] = [];
+  const receiver = http.createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
+    req.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      const header = (name: string) => (typeof req.headers[name] === "string" ? (req.headers[name] as string) : null);
+      const event = JSON.parse(raw) as { type: string; data: { post_id?: unknown } };
+      deliveries.push({
+        verified: verifySocialFlowSignature(raw, header("x-socialflow-timestamp"), header("x-socialflow-signature"), webhookSecret),
+        type: event.type,
+        postId: event.data.post_id,
+      });
+      res.writeHead(200).end();
+    });
+  });
+  await new Promise<void>((r) => receiver.listen(0, "127.0.0.1", r));
   const env = {
     ...process.env,
     PORT: String(litePort),
     PUBLIC_URL: lite,
     DATABASE_PATH: path.join(work, "lite.db"),
     ENCRYPTION_KEY: "ab".repeat(32),
+    WEBHOOK_URL: `http://127.0.0.1:${(receiver.address() as net.AddressInfo).port}/api/webhooks/socialflow`,
+    WEBHOOK_SECRET: webhookSecret,
     LINKEDIN_CLIENT_ID: "cid", LINKEDIN_CLIENT_SECRET: "cs", LINKEDIN_AUTH_BASE: providers, LINKEDIN_API_BASE: providers,
     X_CONSUMER_KEY: "ck", X_CONSUMER_SECRET: "cs", X_API_BASE: providers,
   };
@@ -97,6 +121,7 @@ async function main() {
       check(/<h1>Connected /.test(page), `${platform} connected through the browser flow`, page.match(/<h1>([^<]+)<\/h1>/)?.[1]);
     }
 
+    const publishedIds: (string | undefined)[] = [];
     for (const transport of ["rest", "mcp"] as const) {
       resetMcpSessions();
       const sf = new SocialFlowProvider({ baseUrl: lite, transport: transport === "mcp" ? mcpTransport(operatorFetch) : operatorFetch, enabledOverride: true });
@@ -114,6 +139,7 @@ async function main() {
       check(p2.ok && p2.externalId === p1.externalId, `${tag} replay returns the same post`);
       const thread = await sf.publish({ ctx, channel: "x", text: `1/ Integration over ${transport}.\n\n2/ Second post.`, idempotencyKey: `int-${transport}-x` });
       check(thread.ok, `${tag} X thread published`, thread.externalUrl);
+      publishedIds.push(p1.externalId, thread.externalId);
       if (p1.externalId) {
         const st = await sf.getStatus(ctx, p1.externalId);
         check(st.ok && st.value.state === "published", `${tag} status reads back as published`);
@@ -139,7 +165,21 @@ async function main() {
     const log = (await (await fetch(`${providers}/__log`)).json()) as { linkedinPosts: unknown[]; tweets: { reply?: { in_reply_to_tweet_id: string } }[] };
     check(log.linkedinPosts.length === 2, "LinkedIn received exactly 2 posts (one per transport; no duplicates, nothing cancelled went out)", String(log.linkedinPosts.length));
     check(log.tweets.length === 4 && log.tweets.filter((t) => t.reply).length === 2, "X received two correctly chained 2-post threads", String(log.tweets.length));
+
+    if (sendsWebhooks) {
+      const published = () => deliveries.filter((d) => d.type === "social.content.published");
+      for (const until = Date.now() + 60_000; published().length < publishedIds.length && Date.now() < until; ) await new Promise((r) => setTimeout(r, 300));
+      check(deliveries.length > 0 && deliveries.every((d) => d.verified), "every webhook from Lite passes Banyan's signature check", String(deliveries.length));
+      check(
+        publishedIds.every((id) => id && published().some((d) => d.postId === id)),
+        "each published post was reported with the id Banyan stored",
+        `${published().length}/${publishedIds.length}`,
+      );
+    } else {
+      console.log("SKIP: this SocialFlow Lite checkout does not send webhooks yet.");
+    }
   } finally {
+    receiver.close();
     // Wait for the children to exit: Windows keeps the SQLite file locked until then.
     await Promise.all(procs.map((p) => (p.exitCode !== null ? null : new Promise((r) => { p.once("exit", r); p.kill(); }))));
     try {
