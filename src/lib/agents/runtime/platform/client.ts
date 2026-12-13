@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { env } from "@/lib/env";
 import { log } from "@/lib/log";
 
@@ -120,12 +120,25 @@ type PlatformAgentInput = {
   policies: { maxSteps: number; maxExecutionSeconds: number; maxRetries: number };
 };
 
-const agent = (input: Omit<PlatformAgentInput, "version" | "description"> & { description?: string }): PlatformAgentInput => ({
-  version: 1,
-  description: input.description ?? "",
-  ...input,
-  instructions: `${input.instructions}\n\n${SHARED_RULES}`,
-});
+/**
+ * The platform keeps every registered version forever and refuses (409) a used
+ * version with different content, which would fail every agent run. So a version
+ * is a fingerprint of the definition: changed wording registers as a new version
+ * by itself, unchanged wording is a no-op. 28 bits fit the platform's integer
+ * column. Versions are therefore not ordered; nothing may compare them.
+ */
+export function contentVersion(definition: object): number {
+  return parseInt(createHash("sha256").update(JSON.stringify(definition)).digest("hex").slice(0, 7), 16) + 1;
+}
+
+const agent = (input: Omit<PlatformAgentInput, "version" | "description"> & { description?: string }): PlatformAgentInput => {
+  const definition = {
+    description: input.description ?? "",
+    ...input,
+    instructions: `${input.instructions}\n\n${SHARED_RULES}`,
+  };
+  return { ...definition, version: contentVersion(definition) };
+};
 
 export const PLATFORM_AGENTS: PlatformAgentInput[] = [
   agent({
@@ -199,12 +212,16 @@ export const PLATFORM_AGENTS: PlatformAgentInput[] = [
 export const PLATFORM_AGENT_IDS = PLATFORM_AGENTS.map((a) => a.id);
 
 export const PLATFORM_WORKFLOWS = [
-  { id: "banyan-chat", version: 1, agent: "banyan-commander" },
-  { id: "banyan-plan", version: 1, agent: "banyan-planner" },
-  { id: "banyan-research", version: 1, agent: "banyan-researcher" },
-  { id: "banyan-write", version: 1, agent: "banyan-writer" },
-  { id: "banyan-review", version: 1, agent: "banyan-critic" },
-].map((w) => ({ id: w.id, version: w.version, steps: [{ id: w.agent.replace("banyan-", ""), agent: { id: w.agent, version: 1 } }] }));
+  { id: "banyan-chat", agent: "banyan-commander" },
+  { id: "banyan-plan", agent: "banyan-planner" },
+  { id: "banyan-research", agent: "banyan-researcher" },
+  { id: "banyan-write", agent: "banyan-writer" },
+  { id: "banyan-review", agent: "banyan-critic" },
+].map((w) => {
+  const { id, version } = PLATFORM_AGENTS.find((a) => a.id === w.agent)!;
+  const definition = { id: w.id, steps: [{ id: w.agent.replace("banyan-", ""), agent: { id, version } }] };
+  return { ...definition, version: contentVersion(definition) };
+});
 
 /** Which workflow runs a Banyan runtime agent. */
 export const PLATFORM_COMMANDER = PLATFORM_AGENTS.find((a) => a.id === "banyan-commander")!;
@@ -302,13 +319,15 @@ export class PlatformClient {
     for (const w of PLATFORM_WORKFLOWS) await this.call("PUT", `/v1/workflows/${w.id}/versions/${w.version}`, w);
   }
 
-  startRun(args: { workflow: string; workspaceId: string; brief: string; context?: Record<string, string>; idempotencyKey?: string }): Promise<RunView> {
+  async startRun(args: { workflow: string; workspaceId: string; brief: string; context?: Record<string, string>; idempotencyKey?: string }): Promise<RunView> {
     const context = args.context ?? {};
+    const workflow = PLATFORM_WORKFLOWS.find((w) => w.id === args.workflow);
+    if (!workflow) throw new Error(`Unknown platform workflow "${args.workflow}".`);
     return this.call<RunView>(
       "POST",
       "/v1/runs",
       {
-        workflow: { id: args.workflow, version: 1 },
+        workflow: { id: workflow.id, version: workflow.version },
         tenant: args.workspaceId,
         input: {
           brief: args.brief,

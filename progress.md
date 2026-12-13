@@ -229,3 +229,7 @@ Focused review of every onboarding story against the code. The onboarding epic i
 **Left**
 - SocialFlow Lite's sender is on `feat/linkedin-refresh-and-webhooks`; merge it into `socialflow-lite` (the branch Docker and CI build). Until then CI prints SKIP for the delivery check.
 - A post Banyan gave up on that later goes out is still only noticed when someone retries it (`checkPriorAttempts`).
+
+## Agent definitions version themselves (2026-12-13)
+
+Found in the founder-journey run: with `AGENT_RUNTIME=platform`, every agent run failed with 409 because Banyan registered each definition as version 1 while the platform already held different content under it, and versions there are immutable. A definition's version is now a fingerprint of its content (`contentVersion`), and workflows and runs follow it. Covered by a unit test that applies the platform's own rule; not yet run against the live local platform.
