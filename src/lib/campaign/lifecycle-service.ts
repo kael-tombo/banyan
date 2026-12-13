@@ -5,6 +5,7 @@ import {
   decide, deriveWorkState, generationBlocked, isLifecycle, legacyStatus, shouldDerive,
   LIFECYCLE_LABEL, type Lifecycle, type LifecycleAction,
 } from "./lifecycle";
+import { cancelPendingPublication } from "@/lib/publishing/status-sync";
 import { ensureCycleForStrategy, strategyCycleProgress } from "@/lib/cycle/strategy-cycle";
 
 /**
@@ -54,7 +55,23 @@ export async function applyCampaignAction(workspaceId: string, campaignId: strin
   if (!moved) throw new LifecycleError("This campaign changed while you were updating it. Reload and try again.", 409);
   // Resuming lands on the state it was paused in; bring it up to date.
   if (action === "resume") await syncCampaignLifecycle(c.id);
+  if (action === "cancel") await withdrawScheduled(workspaceId, c.id);
   return prisma.campaign.findUniqueOrThrow({ where: { id: c.id } });
+}
+
+/**
+ * A cancelled campaign never publishes (holdsPublishing), so its scheduled
+ * posts leave the calendar and go back to Approved, ready for another use. One
+ * the provider already holds and will not give up stays scheduled, with the
+ * reason in the activity log: Banyan does not claim a cancel it could not make.
+ */
+export async function withdrawScheduled(workspaceId: string, campaignId: string): Promise<void> {
+  const items = await prisma.contentItem.findMany({ where: { workspaceId, campaignId, status: "scheduled" }, select: { id: true, title: true } });
+  for (const item of items) {
+    const res = await cancelPendingPublication(item.id, workspaceId).catch((err: Error) => ({ ok: false as const, message: err.message }));
+    if (res.ok) await prisma.contentItem.updateMany({ where: { id: item.id, status: "scheduled" }, data: { status: "approved", scheduledFor: null } });
+    else await recordActivity({ workspaceId, type: "publication_blocked", actorType: "system", summary: `"${item.title}" could not be withdrawn when its campaign was cancelled. ${res.message}`, meta: { contentItemId: item.id, campaignId } });
+  }
 }
 
 /**

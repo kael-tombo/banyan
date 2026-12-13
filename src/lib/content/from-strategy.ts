@@ -1,3 +1,4 @@
+import { readBrandVoice } from "@/lib/brand-voice";
 import { generationMetaJson } from "@/lib/content/generation-meta";
 import { estimateDraftRun } from "@/lib/credits/ledger";
 import { finalizeReservation, reserveCredits } from "@/lib/credits/service";
@@ -24,8 +25,6 @@ import { DISCARDED_STATUSES, draftKey, planDrafts } from "./plan";
  * a recorded human approval can move them toward publishing.
  */
 
-type VoiceJSON = { tone?: string; language?: string; themes?: string; avoid?: string; cta?: string };
-
 export async function writeDraftsFromStrategy(workspaceId: string, opts: { strategyId?: string } = {}) {
   const strategy = opts.strategyId
     ? await prisma.strategy.findFirst({ where: { id: opts.strategyId, workspaceId } })
@@ -37,12 +36,7 @@ export async function writeDraftsFromStrategy(workspaceId: string, opts: { strat
 
   const profile = await prisma.productProfile.findUnique({ where: { workspaceId } });
   if (!profile) throw new StrategyError("no_profile", "Add your product profile first.", 422);
-  let voice: VoiceJSON = {};
-  try {
-    voice = JSON.parse(profile.brandVoice || "{}") as VoiceJSON;
-  } catch {
-    voice = {};
-  }
+  const voice = readBrandVoice(profile.brandVoice);
   const banned = bannedTerms(voice.avoid);
   const campaign = await campaignForStrategy(workspaceId, strategy);
   const blocked = isLifecycle(campaign.lifecycle) ? generationBlocked(campaign.lifecycle) : null;
@@ -65,7 +59,11 @@ export async function writeDraftsFromStrategy(workspaceId: string, opts: { strat
   // retry of the same run reuses its hold; a later run is charged anew.
   const everCreated = await prisma.contentItem.count({ where: { workspaceId, strategyId: strategy.id } });
   const estimate = estimateDraftRun({ drafts: plan.length, channels: new Set(plan.map((d) => d.channel)).size });
-  const reservationKey = `drafts:${strategy.id}:n${everCreated}`;
+  // A run that stopped before its first draft has already returned its hold, so the next one needs a new key:
+  // reusing the old key would write drafts nobody holds credits for.
+  const base = `drafts:${strategy.id}:n${everCreated}`;
+  const returned = await prisma.creditEntry.count({ where: { workspaceId, kind: "release", OR: [{ reservationKey: base }, { reservationKey: { startsWith: `${base}:r` } }] } });
+  const reservationKey = returned ? `${base}:r${returned}` : base;
   await reserveCredits(workspaceId, estimate.total, reservationKey, { campaignId: campaign.id, note: `Drafts from strategy v${strategy.version}` });
 
   const created: { id: string; channel: string; format: string; flagged: boolean; isFallback: boolean }[] = [];
@@ -75,9 +73,14 @@ export async function writeDraftsFromStrategy(workspaceId: string, opts: { strat
     const charged = created.filter((c) => !c.isFallback);
     return charged.length ? estimateDraftRun({ drafts: charged.length, channels: new Set(charged.map((c) => c.channel)).size }).total : 0;
   };
+  let stopped: string | null = null;
   try {
   const evidence = (await loadClaimEvidence(workspaceId))(campaign.id, null);
   for (const d of plan) {
+    // US-048: pausing or cancelling stops the run here. Drafts already written stay; the rest of the hold goes back.
+    const now = await prisma.campaign.findUnique({ where: { id: campaign.id }, select: { lifecycle: true } });
+    stopped = now && isLifecycle(now.lifecycle) ? generationBlocked(now.lifecycle) : null;
+    if (stopped) break;
     const result = await generateContent({
       channel: d.channel,
       format: d.format,
@@ -125,15 +128,17 @@ export async function writeDraftsFromStrategy(workspaceId: string, opts: { strat
   const spent = spentFor();
   await finalizeReservation(workspaceId, reservationKey, spent);
 
+  if (stopped && created.length === 0) throw new StrategyError("invalid_state", stopped, 409);
+
   if (created.length) {
     await recordActivity({
       workspaceId,
       type: "content_created",
       actorType: "ai",
-      summary: `${created.length} draft${created.length === 1 ? "" : "s"} written from strategy v${strategy.version}${created.some((c) => c.flagged) ? `, ${created.filter((c) => c.flagged).length} flagged for review` : ""}.`,
+      summary: `${created.length} draft${created.length === 1 ? "" : "s"} written from strategy v${strategy.version}${created.some((c) => c.flagged) ? `, ${created.filter((c) => c.flagged).length} flagged for review` : ""}.${stopped ? " Stopped there because the campaign was paused or closed; unused credits were returned." : ""}`,
       meta: { strategyId: strategy.id },
     });
   }
   await syncCampaignLifecycle(campaign.id);
-  return { strategyId: strategy.id, version: strategy.version, campaignId: campaign.id, created, skipped: existing.length, credits: { estimated: estimate.total, spent } };
+  return { strategyId: strategy.id, version: strategy.version, campaignId: campaign.id, created, skipped: existing.length, credits: { estimated: estimate.total, spent }, ...(stopped ? { stopped } : {}) };
 }

@@ -1,6 +1,6 @@
 import { requireRole } from "@/lib/permissions";
 import { lifecycleForLegacy } from "@/lib/campaign/lifecycle";
-import { syncCampaignLifecycle } from "@/lib/campaign/lifecycle-service";
+import { syncCampaignLifecycle, withdrawScheduled } from "@/lib/campaign/lifecycle-service";
 import { prisma } from "@/lib/db";
 import { apiError, assertSameOrigin, json, requireWorkspace, readJson } from "@/lib/api-utils";
 import { recordActivity } from "@/lib/activity";
@@ -69,6 +69,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const updated = await prisma.campaign.update({ where: { id: campaign.id }, data });
   if (parsed.data.status === "in_progress") await syncCampaignLifecycle(campaign.id);
+  if (data.lifecycle === "cancelled") await withdrawScheduled(ctx.workspace.id, campaign.id);
   if (parsed.data.status) {
     await recordActivity({
       workspaceId: ctx.workspace.id,

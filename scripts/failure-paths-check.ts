@@ -33,6 +33,7 @@ async function main() {
   let mode: Mode = "ok";
   const posts = new Map<string, { id: string; status: string; url: string }>();
   let modelCalls = 0;
+  let onModelCall: (() => Promise<unknown>) | null = null;
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (c: Buffer) => (raw += c));
@@ -45,7 +46,11 @@ async function main() {
       const url = req.url ?? "";
       if (url.startsWith("/model")) {
         modelCalls++;
-        return error(503, "overloaded", "model is down");
+        const answer = () => error(503, "overloaded", "model is down");
+        if (!onModelCall) return answer();
+        const hook = onModelCall;
+        onModelCall = null;
+        return void hook().then(answer, answer);
       }
       if (mode === "outage") return error(503, "provider_unavailable", "maintenance");
       if (mode === "revoked") return error(401, "auth_failed", "the account authorization was revoked");
@@ -79,7 +84,9 @@ async function main() {
   const { attemptPublication, executePublication, processDueSchedule } = await import("@/lib/publishing/publish");
   const { getNotifications, markNotificationsRead } = await import("@/lib/notifications/service");
   const { describePublication } = await import("@/lib/publishing/plain-state");
-  const { getBalance, reserveCredits, InsufficientCreditsError } = await import("@/lib/credits/service");
+  const { applyCampaignAction } = await import("@/lib/campaign/lifecycle-service");
+  const { writeDraftsFromStrategy } = await import("@/lib/content/from-strategy");
+  const { getBalance, reserveCredits, finalizeReservation, InsufficientCreditsError } = await import("@/lib/credits/service");
 
   let failures = 0;
   const check = (ok: boolean, label: string, detail = "") => {
@@ -201,6 +208,57 @@ async function main() {
     await due(scheduled.publicationId!);
     await processDueSchedule();
     check((await read(later.id)).content === "published", "goes out when it is due");
+
+    scenario("Paused and cancelled campaign");
+    const campaignData = { workspaceId: ws.id, objective: "o", targetAudience: "t", keyMessage: "k", cta: "c", successMetric: "s", lifecycle: "approved" };
+    const camp = await prisma.campaign.create({ data: { ...campaignData, name: "Held" } });
+    const inCampaign = async (title: string) => {
+      const item = await approved(title);
+      await prisma.contentItem.update({ where: { id: item.id }, data: { campaignId: camp.id } });
+      const r = await attemptPublication({ contentItemId: item.id, workspaceId: ws.id, connectionId: conn.id, mode: "schedule", scheduledFor: new Date(Date.now() + 3600_000) });
+      return { id: item.id, publicationId: r.publicationId! };
+    };
+    const heldPost = await inCampaign("Held post");
+    await applyCampaignAction(ws.id, camp.id, "pause");
+    await due(heldPost.publicationId);
+    const sentBefore = posts.size;
+    await executePublication(heldPost.publicationId);
+    await processDueSchedule();
+    const held = await read(heldPost.id);
+    check(posts.size === sentBefore && held.pub.status === "scheduled" && held.pub.attempts === 0, "a due post in a paused campaign does not go out, and no attempt is counted");
+    await applyCampaignAction(ws.id, camp.id, "resume");
+    await processDueSchedule();
+    check((await read(heldPost.id)).content === "published" && posts.size === sentBefore + 1, "it goes out once after the campaign is resumed");
+    const dropped = await inCampaign("Dropped post");
+    await applyCampaignAction(ws.id, camp.id, "cancel");
+    await due(dropped.publicationId);
+    await processDueSchedule();
+    const after = await read(dropped.id);
+    check(after.pub.status === "blocked" && after.content === "approved" && posts.size === sentBefore + 1, "cancelling takes scheduled posts off the calendar, back to Approved");
+
+    // Drafts being written when the campaign is cancelled: the run stops and returns its credits.
+    await prisma.productProfile.create({ data: { workspaceId: ws.id, name: "Acme", description: "Invoices for freelancers.", stage: "launched", problem: "Invoices take too long.", valueProp: "Send one in a minute." } });
+    const strategyBody = { channels: [{ channel: "x", priority: 1, rationale: "r", formats: ["single", "update", "discussion"], cites: ["F1"], publishing: "export", scheduling: false }], messaging_angles: [{ angle: "Fast invoices" }], objectives: ["o"], frequency: [{ channel: "x", posts_per_week: 3 }], kpis: [], assumptions: [], labelled_as: "hypothesis" };
+    const newStrategy = (version: number) => prisma.strategy.create({ data: { workspaceId: ws.id, version, status: "approved", body: JSON.stringify(strategyBody), method: "template", facts: "[]", objective: "o", profileVersion: 1 } });
+    const toStop = await newStrategy(1);
+    const held0 = await getBalance(ws.id);
+    onModelCall = async () => {
+      const c = await prisma.campaign.findUniqueOrThrow({ where: { strategyId: toStop.id } });
+      check((await getBalance(ws.id)).reserved > held0.reserved, "credits are held while drafts are written");
+      await applyCampaignAction(ws.id, c.id, "cancel");
+    };
+    const run = await writeDraftsFromStrategy(ws.id, { strategyId: toStop.id });
+    const returned = await getBalance(ws.id);
+    check(run.created.length === 1 && /cancelled/.test(run.stopped ?? ""), "cancelling mid-run stops after the draft being written", `${run.created.length} of 3 drafts`);
+    check(returned.available === held0.available && returned.reserved === held0.reserved, "the credits it held come back");
+
+    const second = await newStrategy(2);
+    const key = `drafts:${second.id}:n0`;
+    await reserveCredits(ws.id, 4, key);
+    await finalizeReservation(ws.id, key, 0); // a run that failed before its first draft
+    await writeDraftsFromStrategy(ws.id, { strategyId: second.id });
+    const retryHold = await prisma.creditEntry.findFirst({ where: { workspaceId: ws.id, kind: "reserve", idempotencyKey: `${key}:r1` } });
+    check(retryHold !== null && (await getBalance(ws.id)).reserved === held0.reserved, "retrying a run that failed before its first draft holds credits again");
 
     scenario("Insufficient credits");
     const start = await getBalance(ws.id);
