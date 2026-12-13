@@ -66,17 +66,19 @@ export function shouldRetryPublication(attempts: number, result: PublishResult):
  * Delay before attempt n (1-based). Exponential with ±15% jitter, capped,
  * and overridden by an explicit provider Retry-After when given — also
  * capped so a hostile or misconfigured header cannot be used to stall.
+ * Jitter never shortens a Retry-After: asking again early earns another refusal.
  */
 export function nextRetryDelayMs(attempts: number, opts: { retryAfterMs?: number; jitter?: number } = {}): number {
   const exponential = RETRY_BASE_DELAY_MS * 2 ** Math.max(0, attempts - 1);
   let delay = Math.min(exponential, RETRY_MAX_DELAY_MS);
-  if (typeof opts.retryAfterMs === "number" && opts.retryAfterMs > 0) {
-    delay = Math.min(opts.retryAfterMs, RETRY_MAX_DELAY_MS);
+  const asked = typeof opts.retryAfterMs === "number" && opts.retryAfterMs > 0;
+  if (asked) {
+    delay = Math.min(opts.retryAfterMs!, RETRY_MAX_DELAY_MS);
   }
   const jitter = opts.jitter ?? 0.15;
   const amplitude = delay * jitter;
   // Deterministic pseudo-jitter spread across the attempts so staggered tests
   // can assert bounds; jitter is still within ±amplitude either way.
   const factor = (((attempts * 2654435761) % 1000) / 1000) * 2 - 1; // -1..1
-  return Math.max(0, Math.round(delay + amplitude * factor));
+  return Math.max(0, Math.round(delay + amplitude * (asked ? Math.abs(factor) : factor)));
 }

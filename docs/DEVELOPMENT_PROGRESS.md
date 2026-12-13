@@ -1,10 +1,22 @@
 # Development Progress
 
 Running log of MVP delivery. A story moves to Done only when its acceptance criteria are verified; the evidence column
-says how. Story definitions: [USER_STORIES.md](USER_STORIES.md). Status source of truth:
+says how. Story definitions: [USER_STORIES.md](USER_STORIES.md), anchored to the founder journey in
+[VISION_STORY_MAP.md](VISION_STORY_MAP.md). Status source of truth:
 `scripts/backlog/stories-*.mjs` (re-render with `node scripts/backlog/render.mjs`).
 
-## Current status (2026-11-07)
+## Current status (2026-12-12)
+
+The backlog was unified and re-anchored on 2026-12-12: 86 stories, every one mapped to a stage of the STRATEGY.md §7
+journey, 67 Done with evidence, statuses refreshed from the code and CI (see
+[VISION_STORY_MAP.md](VISION_STORY_MAP.md)). Onboarding was reviewed story-by-story against the code: the epic now
+holds 11 stories including the 360° cycle-first onboarding (US-084), the market read (US-085) and the trend radar
+(US-086). The multi-product (BOS) backlog from the God-mode brief is anchored by
+[US-083](USER_STORIES.md#us-083); its detail lives in [user-stories/MULTI_PRODUCT_BACKLOG.md](user-stories/MULTI_PRODUCT_BACKLOG.md)
+and [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Remaining P0: US-010/011 (email verification — dev transport
+works, production SMTP not chosen), US-037
+(live smoke — needs founder's developer apps), US-049 (one-click distribute — export path works, live provider
+pending).
 
 The phase table below is the snapshot from 2026-11-01/02 and says phases 6–10 are "Not started"; the code has
 moved past it. What holds now, each item verified in CI on `mvp/socialflow-foundation` (PR #5 into `main`):
@@ -26,7 +38,7 @@ a browser pass of the onboarding and cycle-report screens.
 | Phase | Status | Evidence |
 | --- | --- | --- |
 | 0 — Repository audit | **Done** | [PROJECT_AUDIT.md](PROJECT_AUDIT.md); baseline 354/354 unit, 42/42 E2E, typecheck clean, build green (2026-11-01) |
-| 1 — Backlog | **Done** | 77 stories, dependency graph, roadmap, acceptance criteria, sprint plan; generator validation passes |
+| 1 — Backlog | **Done** | 86 stories (re-anchored to the STRATEGY.md §7 journey 2026-12-12), dependency graph, roadmap, acceptance criteria, sprint plan, vision story map; generator validation passes |
 | 2 — Infrastructure | **In progress**: US-001–US-007 and US-009 Done; US-008 next | Compose stack verified 2026-11-01 (E2E 42/42 in Docker) |
 | 3 — Authentication and onboarding | **In progress**: US-018 Done, US-019 in progress, US-010–US-012 in Review | E2E 54/54 |
 | 4 — Product intelligence | **Done except US-025 (in Review)**: US-021–US-024 Done | E2E 61/61 |

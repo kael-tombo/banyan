@@ -41,6 +41,7 @@ x-app-env: &app-env
   OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
   OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
   MODEL_MAX_CALLS_PER_DAY: ${MODEL_MAX_CALLS_PER_DAY:-500}
+  FREE_MONTHLY_CREDITS: ${FREE_MONTHLY_CREDITS:-25}
   # Transactional email (US-010). Empty SMTP_URL: logged as not sent, verification not required.
   SMTP_URL: ${SMTP_URL:-}
   EMAIL_FROM: ${EMAIL_FROM:-Banyan <no-reply@localhost>}
@@ -65,12 +66,14 @@ x-app-env: &app-env
   OAUTH_X_CLIENT_ID: ${OAUTH_X_CLIENT_ID:-}
   OAUTH_X_CLIENT_SECRET: ${OAUTH_X_CLIENT_SECRET:-}
   # Publishing through SocialFlow (docs/mvp-blockers/01). With the socialflow profile below:
-  #   SOCIALFLOW_API_URL=http://socialflow:8080  SOCIALFLOW_ALLOW_PRIVATE_NETWORK=true  SOCIALFLOW_TRANSPORT=mcp
+  #   SOCIALFLOW_API_URL=http://socialflow:8080  SOCIALFLOW_ALLOW_PRIVATE_NETWORK=true  SOCIALFLOW_TRANSPORT=rest
   # SOCIALFLOW_VERIFIED stays false until npm run smoke:socialflow -- --publish passes on real accounts.
   SOCIALFLOW_API_URL: ${SOCIALFLOW_API_URL:-}
   SOCIALFLOW_VERIFIED: ${SOCIALFLOW_VERIFIED:-false}
   SOCIALFLOW_ALLOW_PRIVATE_NETWORK: ${SOCIALFLOW_ALLOW_PRIVATE_NETWORK:-false}
   SOCIALFLOW_TRANSPORT: ${SOCIALFLOW_TRANSPORT:-rest}
+  # Same value as SocialFlow Lite's WEBHOOK_SECRET. Empty: signed events are refused and Banyan polls.
+  SOCIALFLOW_WEBHOOK_SECRET: ${SOCIALFLOW_WEBHOOK_SECRET:-}
 
 services:
   postgres:
@@ -173,6 +176,9 @@ services:
       LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
       X_CONSUMER_KEY: ${X_CONSUMER_KEY:-}
       X_CONSUMER_SECRET: ${X_CONSUMER_SECRET:-}
+      # Lite needs both or neither, so the one secret turns on both.
+      WEBHOOK_URL: ${SOCIALFLOW_WEBHOOK_SECRET:+http://web:3000/api/webhooks/socialflow}
+      WEBHOOK_SECRET: ${SOCIALFLOW_WEBHOOK_SECRET:-}
     ports:
       - "${SFL_PORT:-8080}:8080"
     volumes:

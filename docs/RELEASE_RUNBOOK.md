@@ -30,6 +30,7 @@ tests → build on every push/PR.
 | `NEXT_PUBLIC_APP_URL` | recommended | Public base URL, used for links/redirects. |
 | `AI_PROVIDER` / `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` | optional | Any OpenAI-compatible endpoint. Without it, generation uses the clearly labeled template fallback (honest degradation, no errors). |
 | `MODEL_MAX_CALLS_PER_DAY` | optional | Per-workspace daily cap on live model calls (default 500). |
+| `FREE_MONTHLY_CREDITS` | optional | Free credits per organization and month, from its second month, without a paid plan (default 25; 0 = off). |
 | `MIGRATE_ON_BUILD` | optional | `0` skips the build-time `prisma migrate deploy`; `strict` fails the build on migrate errors; default applies migrations and, on failure, warns + continues (check `GET /api/health` afterwards). |
 | `FASTLANE_API_KEY` / `FASTLANE_API_BASE_URL` | optional | Activates the Fastlane adapter (marked unverified until exercised). |
 | `SEED_USER_EMAIL` / `SEED_USER_PASSWORD` | seed only | Used by `npm run db:seed`. **Rotate the seeded password after first login in production** (or skip seeding and sign up normally). |

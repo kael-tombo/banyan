@@ -3,6 +3,7 @@
 import { useState, FormEvent } from "react";
 import { Badge, Button, Card, ErrorNote, Field, Input, Select, StatusBadge, Textarea, Loading } from "@/components/ui";
 import { CHANNEL_META } from "@/lib/formats";
+import { GOAL_OPTIONS } from "@/lib/strategy/preferences";
 import { useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 
@@ -10,15 +11,11 @@ const STAGE_OPTIONS = [
   ["idea", "Idea"], ["building", "Building"], ["private_beta", "Private beta"],
   ["public_beta", "Public beta"], ["launched", "Launched"], ["growth", "Growing"],
 ];
-const GOAL_OPTIONS = [
-  ["", "Not set"], ["first_users", "Find first users"], ["launch", "Launch a product"],
-  ["audience", "Grow an audience"], ["leads", "Generate qualified leads"],
-  ["activation", "Improve activation"], ["conversions", "Increase conversions"],
-];
+
 
 type ProfileShape = {
   name: string; description: string; website: string | null; stage: string; problem: string; valueProp: string;
-  audience: string | null; goal: string | null; goalTarget: number | null; goalMetric: string | null; timezone: string;
+  audience: string | null; goal: string | null; goalTarget: number | null; goalMetric: string | null;
   positioning: string | null; channels: string; brandVoice: string;
 } | null;
 
@@ -28,7 +25,7 @@ function safeChannelMeta(channel: string) {
 
 export type { ProfileShape as unknown };
 
-export function WorkspaceProfileForm({ profile, workspaceName, isSelf }: { profile: ProfileShape; workspaceName: string; isSelf: boolean }) {
+export function WorkspaceProfileForm({ profile, workspaceName, isSelf, timeZone }: { profile: ProfileShape; workspaceName: string; isSelf: boolean; timeZone: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
@@ -51,7 +48,7 @@ export function WorkspaceProfileForm({ profile, workspaceName, isSelf }: { profi
       goal: String(form.get("goal") || ""),
       goalTarget: form.get("goalTarget") ? Number(form.get("goalTarget")) : null,
       goalMetric: String(form.get("goalMetric") || ""),
-      timezone: String(form.get("timezone") || "UTC") || undefined,
+      timeZone: String(form.get("timeZone") || "").trim() || undefined,
     };
     try {
       const res = await fetch("/api/profile", {
@@ -87,8 +84,8 @@ export function WorkspaceProfileForm({ profile, workspaceName, isSelf }: { profi
           <Field label="Description" required><Textarea name="description" defaultValue={profile?.description ?? ""} rows={3} maxLength={2000} /></Field>
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Stage" required><Select name="stage" defaultValue={profile?.stage ?? "building"}>{STAGE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
-            <Field label="Timezone" hint="Used to display scheduled times.">
-              <Input name="timezone" defaultValue={profile?.timezone ?? "UTC"} maxLength={60} />
+            <Field label="Time zone" hint="For example Africa/Nairobi. Posts are scheduled and shown in this zone, and quiet hours follow it.">
+              <Input name="timeZone" defaultValue={timeZone} maxLength={60} />
             </Field>
           </div>
           <Field label="Problem solved" required><Textarea name="problem" defaultValue={profile?.problem ?? ""} rows={2} maxLength={1000} /></Field>
@@ -99,9 +96,9 @@ export function WorkspaceProfileForm({ profile, workspaceName, isSelf }: { profi
       <Card>
         <h2 className="mb-4 font-medium text-charcoal">Audience &amp; goal</h2>
         <div className="flex flex-col gap-4">
-          <Field label="Target audience"><Textarea name="audience" defaultValue={profile?.audience ?? ""} rows={2} maxLength={300} /></Field>
+          <Field label="Target audience" hint="Several audiences? Separate them with a semicolon, then pick one to focus on below."><Textarea name="audience" defaultValue={profile?.audience ?? ""} rows={2} maxLength={300} /></Field>
           <div className="grid gap-4 md:grid-cols-3">
-            <Field label="Distribution goal"><Select name="goal" defaultValue={profile?.goal ?? ""}>{GOAL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
+            <Field label="Distribution goal"><Select name="goal" defaultValue={profile?.goal ?? ""}><option value="">Not set</option>{GOAL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
             <Field label="Target (optional)"><Input name="goalTarget" type="number" min={0} defaultValue={profile?.goalTarget ?? ""} inputMode="numeric" /></Field>
             <Field label="Target metric (optional)"><Input name="goalMetric" defaultValue={profile?.goalMetric ?? ""} maxLength={120} placeholder="e.g. signups" /></Field>
           </div>

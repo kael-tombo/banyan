@@ -9,6 +9,9 @@ import { Prisma } from "@prisma/client";
 import { requireRole } from "@/lib/permissions";
 import { markStage } from "@/lib/onboarding/progress";
 import { isValidTimeZone } from "@/lib/onboarding/stages";
+import { CHANNELS } from "@/lib/formats";
+import { preferredChannels } from "@/lib/strategy/facts";
+import { audiencesOf, GOAL_KEYS, preferencesInput, readPreferences } from "@/lib/strategy/preferences";
 
 const BUSINESS_MODELS = ["saas", "marketplace", "ecommerce", "services", "app", "other"] as const;
 
@@ -46,7 +49,7 @@ const stepSchema = z.discriminatedUnion("step", [
   z.object({
     step: z.literal("goal"),
     data: z.object({
-      goal: z.enum(["first_users", "launch", "audience", "leads", "activation", "conversions"]),
+      goal: z.enum(GOAL_KEYS),
       goalTarget: z.number().int().min(0).max(1_000_000).nullable().optional(),
       goalMetric: z.union([z.string().trim().max(120), z.literal("")]).optional(),
     }),
@@ -161,6 +164,43 @@ Geography/market: ${data.geography || "not specified"}`,
   if (step === "voice") await markStage(ctx.workspace.id, "brand", "done");
 
   return json({ ok: true, step });
+}
+
+/**
+ * Distribution preferences (US-039). Fields left out keep their value. These
+ * are choices about distribution, not facts about the product, so an approved
+ * profile stays approved; the next strategy follows them.
+ */
+export async function PUT(req: NextRequest) {
+  const csrf = assertSameOrigin(req);
+  if (csrf) return csrf;
+  const ctx = await requireWorkspace();
+  if (!ctx) return apiError("Unauthorized", 401);
+  const forbidden = requireRole(ctx.membership.role, "write");
+  if (forbidden) return apiError(forbidden, 403);
+  const parsed = await readJson(req, z.object({ stage: z.literal("preferences"), data: preferencesInput }));
+  if (!parsed.ok) return apiError(parsed.message, parsed.status);
+
+  const { goal, channels, ...changes } = parsed.data.data;
+  const profile = await prisma.productProfile.findUnique({ where: { workspaceId: ctx.workspace.id }, select: { channels: true, audience: true, distribution: true } });
+  if (changes.audienceFocus && !audiencesOf(profile?.audience).includes(changes.audienceFocus)) {
+    return apiError("Choose one of the audiences in your product profile.", 422);
+  }
+  const selected = channels ?? preferredChannels(profile?.channels);
+  const scope = { channels: selected.length ? selected : [...CHANNELS], audience: profile?.audience };
+  const preferences = readPreferences(JSON.stringify({ ...readPreferences(profile?.distribution, scope), ...changes }), scope);
+  const update = {
+    distribution: JSON.stringify(preferences),
+    ...(goal ? { goal } : {}),
+    ...(channels ? { channels: JSON.stringify(channels) } : {}),
+  };
+  await prisma.productProfile.upsert({
+    where: { workspaceId: ctx.workspace.id },
+    create: { workspaceId: ctx.workspace.id, name: "", description: "", website: "", stage: "", problem: "", valueProp: "", ...update },
+    update,
+  });
+  if (selected.length) await markStage(ctx.workspace.id, "preferences", "done");
+  return json({ ok: true, channels: selected, preferences });
 }
 
 /** Generate the first draft plan (onboarding step 6). Always labeled as hypotheses. */

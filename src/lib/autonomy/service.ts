@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { recordActivity } from "@/lib/activity";
 import { parseFlags } from "@/lib/content/checks";
@@ -53,7 +54,7 @@ export async function setPolicy(workspaceId: string, user: { id: string; name: s
   return next;
 }
 
-async function logDecision(workspaceId: string, e: Omit<AutonomyEvent, "createdAt"> & { contentItemId: string; policyVersion: number }) {
+async function logDecision(workspaceId: string, e: Omit<AutonomyEvent, "createdAt"> & { contentItemId: string; policyVersion: number }, db: Prisma.TransactionClient = prisma) {
   const verb = { auto_approved: "approved", escalated: "left for you", scheduled: "scheduled", not_scheduled: "approved but not scheduled" }[e.decision];
   await recordActivity({
     workspaceId,
@@ -62,7 +63,7 @@ async function logDecision(workspaceId: string, e: Omit<AutonomyEvent, "createdA
     actorSummary: `policy v${e.policyVersion}`,
     summary: `"${e.title}" ${verb}${e.scheduledFor ? ` for ${e.scheduledFor}` : ""}: ${e.reasons.join(" ")}`,
     meta: e,
-  });
+  }, db);
 }
 
 export type SupervisionResult = { approved: number; escalated: number; scheduled: number };
@@ -116,22 +117,27 @@ export async function superviseDrafts(workspaceId: string, campaignId: string): 
     }
 
     // Approve exactly this revision, attributed to the founder whose policy allowed it.
-    const approved = await prisma.contentItem.updateMany({
-      where: { id: item.id, status: "ready_for_review", body: item.body },
-      data: { status: "approved", approvedById: approverId, approvedAt: new Date(), rejectionReason: null },
+    // The approval and its audit event are one write (US-065).
+    const prior = approvedEver.get(item.channel) ?? 0;
+    const spotCheck = spotCheckDue(prior);
+    const approved = await prisma.$transaction(async (tx) => {
+      const { count } = await tx.contentItem.updateMany({
+        where: { id: item.id, status: "ready_for_review", body: item.body },
+        data: { status: "approved", approvedById: approverId, approvedAt: new Date(), rejectionReason: null },
+      });
+      if (count !== 1) return false;
+      await logDecision(workspaceId, {
+        ...base,
+        decision: "auto_approved",
+        reasons: spotCheck ? [...decision.reasons, "Picked for your spot check."] : decision.reasons,
+        ...(spotCheck ? { spotCheck: true } : {}),
+      }, tx);
+      return true;
     });
-    if (approved.count !== 1) continue; // edited or decided by a human meanwhile
+    if (!approved) continue; // edited or decided by a human meanwhile
     result.approved++;
     approvedRecently.set(item.channel, (approvedRecently.get(item.channel) ?? 0) + 1);
-    const prior = approvedEver.get(item.channel) ?? 0;
     approvedEver.set(item.channel, prior + 1);
-    const spotCheck = spotCheckDue(prior);
-    await logDecision(workspaceId, {
-      ...base,
-      decision: "auto_approved",
-      reasons: spotCheck ? [...decision.reasons, "Picked for your spot check."] : decision.reasons,
-      ...(spotCheck ? { spotCheck: true } : {}),
-    });
 
     if (!policy.autoPublish) continue;
     const connection = await prisma.channelConnection.findFirst({

@@ -53,6 +53,7 @@ const PROVIDER_ID = "socialflow";
  */
 export function defaultTransport(): Transport | undefined {
   const bytes = process.env.SOCIALFLOW_ALLOW_PRIVATE_NETWORK === "true" ? operatorFetch : undefined;
+  // REST is the default and the one Banyan's own publishing should use (docs/ecosystem/ADRS.md, ADR-06).
   // SOCIALFLOW_TRANSPORT=mcp: the same contract carried as MCP tool calls to <SOCIALFLOW_API_URL>/mcp.
   if (process.env.SOCIALFLOW_TRANSPORT === "mcp") return mcpTransport(bytes ?? safeFetch);
   return bytes;

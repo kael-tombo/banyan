@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { holdsPublishing } from "@/lib/campaign/lifecycle";
 import { syncCampaignLifecycle } from "@/lib/campaign/lifecycle-service";
 import { prisma } from "@/lib/db";
@@ -40,6 +41,9 @@ async function attemptPublicationInner(input: {
 
   if (!item || item.workspaceId !== input.workspaceId) {
     return { ok: false, status: "blocked", message: "Content not found." };
+  }
+  if (item.status === "published") {
+    return { ok: false, status: "published", message: "This content is already published." };
   }
   // A failed attempt keeps its approval (editing failed content sends it back to
   // draft), so "Retry publish now" is allowed on approved copy that failed.
@@ -91,17 +95,18 @@ async function attemptPublicationInner(input: {
   // (the column is unique, and the provider would otherwise replay the failed or cancelled post).
   const baseKey = `${item.id}:${input.mode}:${input.scheduledFor ? Math.floor(input.scheduledFor.getTime() / 60_000) * 60_000 : "now"}`;
   const idempotencyKey = item.publications.length ? `${baseKey}:${item.publications.length}` : baseKey;
-  const publication = await prisma.publication.create({
-    data: {
-      contentItemId: item.id,
-      connectionId: connection?.id ?? null,
-      provider: connection ? connection.adapter : "unconfigured",
-      status: input.mode === "schedule" && input.scheduledFor ? "scheduled" : "attempting",
-      scheduledFor: input.scheduledFor ?? null,
-      attempts: 0,
-      idempotencyKey,
-    },
+  const publication = await createOnce({
+    contentItemId: item.id,
+    connectionId: connection?.id ?? null,
+    provider: connection ? connection.adapter : "unconfigured",
+    status: input.mode === "schedule" && input.scheduledFor ? "scheduled" : "attempting",
+    scheduledFor: input.scheduledFor ?? null,
+    attempts: 0,
+    idempotencyKey,
   });
+  if (!publication) {
+    return { ok: false, status: "attempting", message: "This content is already being published." };
+  }
 
   if (input.mode === "schedule" && input.scheduledFor) {
     await prisma.contentItem.update({ where: { id: item.id }, data: { status: "scheduled", scheduledFor: input.scheduledFor } });
@@ -119,6 +124,16 @@ async function attemptPublicationInner(input: {
   await prisma.contentItem.update({ where: { id: item.id }, data: { status: "publishing" } });
   const result = await executePublication(publication.id);
   return { ok: result.ok, status: result.status, message: result.message, publicationId: publication.id };
+}
+
+/** Null when the same delivery was created a moment ago (a double click): the unique key lets one through. */
+async function createOnce(data: Prisma.PublicationUncheckedCreateInput) {
+  try {
+    return await prisma.publication.create({ data });
+  } catch (err) {
+    if ((err as { code?: string }).code === "P2002") return null;
+    throw err;
+  }
 }
 
 async function executePublicationInner(publicationId: string): Promise<{ ok: boolean; status: string; message: string }> {
@@ -157,26 +172,30 @@ async function executePublicationInner(publicationId: string): Promise<{ ok: boo
 
   // Atomic claim: the conditional update succeeds for exactly one caller, so a
   // queue job and the safety sweep can never both deliver the same post.
-  const claimed = await prisma.publication.updateMany({
-    where: { id: publication.id, status: publication.status, attempts: publication.attempts },
-    data: { attempts: { increment: 1 }, status: "attempting" },
+  // Each change below is written together with its audit event (US-065).
+  const about = { contentItemId: item.id, publicationId: publication.id, ...(item.campaignId ? { campaignId: item.campaignId } : {}) };
+  const claimed = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.publication.updateMany({
+      where: { id: publication.id, status: publication.status, attempts: publication.attempts },
+      data: { attempts: { increment: 1 }, status: "attempting" },
+    });
+    if (count) await recordActivity({ workspaceId: item.workspaceId, type: "publication_attempt", actorType: "system", summary: `Publishing attempt for "${item.title}" via ${publication.provider}.`, meta: about }, tx);
+    return count;
   });
-  if (claimed.count === 0) {
+  if (claimed === 0) {
     return { ok: false, status: "skipped", message: "Another worker is already attempting this publication." };
   }
-  await recordActivity({ workspaceId: item.workspaceId, type: "publication_attempt", actorType: "system", summary: `Publishing attempt for "${item.title}" via ${publication.provider}.` });
 
   const provider = publication.connection && !UNUSABLE_CONNECTION_STATUSES.includes(publication.connection.status)
     ? providerFor(publication.connection.adapter)
     : null;
   if (!publication.connection || !provider) {
     const message = EXPORT_MODE_MESSAGE;
-    await prisma.publication.update({
-      where: { id: publication.id },
-      data: { status: "blocked", lastError: message },
+    await prisma.$transaction(async (tx) => {
+      await tx.publication.update({ where: { id: publication.id }, data: { status: "blocked", lastError: message } });
+      await tx.contentItem.update({ where: { id: item.id }, data: { status: "approved", scheduledFor: null } });
+      await recordActivity({ workspaceId: item.workspaceId, type: "publication_blocked", actorType: "system", summary: message, meta: about }, tx);
     });
-    await prisma.contentItem.update({ where: { id: item.id }, data: { status: "approved", scheduledFor: null } });
-    await recordActivity({ workspaceId: item.workspaceId, type: "publication_blocked", actorType: "system", summary: message, meta: { contentItemId: item.id } });
     return { ok: false, status: "blocked", message };
   }
 
@@ -204,19 +223,18 @@ async function executePublicationInner(publicationId: string): Promise<{ ok: boo
     // re-verified and the duplicate-publication guard still applies.
     if (shouldRetryPublication(attemptNumber, result)) {
       const retryAt = new Date(Date.now() + nextRetryDelayMs(attemptNumber, { retryAfterMs: result.retryAfterMs }));
-      await prisma.publication.update({
-        where: { id: publication.id },
-        data: { status: "scheduled", scheduledFor: retryAt, lastError: errorMessage, externalId },
+      await prisma.$transaction(async (tx) => {
+        await tx.publication.update({ where: { id: publication.id }, data: { status: "scheduled", scheduledFor: retryAt, lastError: errorMessage, externalId } });
+        await tx.contentItem.update({ where: { id: item.id }, data: { status: "scheduled", scheduledFor: retryAt } });
+        await recordActivity({
+          workspaceId: item.workspaceId,
+          type: "publication_retry_scheduled",
+          actorType: "system",
+          summary: `Attempt ${attemptNumber} failed transiently ("${errorMessage.slice(0, 140)}"); retry #${attemptNumber + 1} in ~${Math.round((retryAt.getTime() - Date.now()) / 60_000)} min.`,
+          meta: { ...about, attemptNumber },
+        }, tx);
       });
-      await prisma.contentItem.update({ where: { id: item.id }, data: { status: "scheduled", scheduledFor: retryAt } });
       await enqueuePublicationAttempt(publication.id, retryAt);
-      await recordActivity({
-        workspaceId: item.workspaceId,
-        type: "publication_retry_scheduled",
-        actorType: "system",
-        summary: `Attempt ${attemptNumber} failed transiently ("${errorMessage.slice(0, 140)}"); retry #${attemptNumber + 1} in ~${Math.round((retryAt.getTime() - Date.now()) / 60_000)} min.`,
-        meta: { contentItemId: item.id, publicationId: publication.id, attemptNumber },
-      });
       return { ok: false, status: "retry_scheduled", message: `Transient failure — attempt ${attemptNumber + 1} scheduled for ${retryAt.toISOString()}.` };
     }
 
@@ -229,36 +247,38 @@ async function executePublicationInner(publicationId: string): Promise<{ ok: boo
         ? `${errorMessage} Banyan stopped waiting and cancelled it in SocialFlow.ai, so a retry cannot post it twice.`
         : `${errorMessage} Banyan stopped waiting; SocialFlow.ai may still publish it, so a retry first checks its outcome.`;
     }
-    await prisma.publication.update({
-      where: { id: publication.id },
-      data: { status: "failed", lastError: finalError, externalId, providerResponse: JSON.stringify(result.raw).slice(0, 4000) },
+    await prisma.$transaction(async (tx) => {
+      await tx.publication.update({
+        where: { id: publication.id },
+        data: { status: "failed", lastError: finalError, externalId, providerResponse: JSON.stringify(result.raw ?? null).slice(0, 4000) },
+      });
+      await tx.contentItem.update({ where: { id: item.id }, data: { status: "failed" } });
+      await recordActivity({ workspaceId: item.workspaceId, type: "publication_failed", actorType: "system", summary: `Publishing failed for "${item.title}" after ${attemptNumber} attempt(s): ${finalError}`, meta: about }, tx);
     });
-    await prisma.contentItem.update({ where: { id: item.id }, data: { status: "failed" } });
-    await recordActivity({ workspaceId: item.workspaceId, type: "publication_failed", actorType: "system", summary: `Publishing failed for "${item.title}" after ${attemptNumber} attempt(s): ${finalError}`, meta: { contentItemId: item.id } });
     return { ok: false, status: "failed", message: finalError };
   }
 
   // Provider confirmed. Only now does content become published.
-  await prisma.publication.update({
-    where: { id: publication.id },
-    data: {
-      status: "published",
-      externalId,
-      externalUrl: result.externalUrl && /^https?:\/\//i.test(result.externalUrl) ? result.externalUrl : null,
-      providerResponse: JSON.stringify(result.raw).slice(0, 8000),
-      publishedAt: new Date(),
-    },
-  });
-  await prisma.contentItem.update({
-    where: { id: item.id },
-    data: { status: "published", publishedAt: new Date(), scheduledFor: null },
-  });
-  await recordActivity({
-    workspaceId: item.workspaceId,
-    type: "publication_success",
-    actorType: "system",
-    summary: `Published "${item.title}" via ${publication.connection.adapter}${result.externalId ? ` (provider id ${result.externalId})` : ""}.`,
-    meta: { contentItemId: item.id, externalId: result.externalId },
+  const adapter = publication.connection.adapter;
+  await prisma.$transaction(async (tx) => {
+    await tx.publication.update({
+      where: { id: publication.id },
+      data: {
+        status: "published",
+        externalId,
+        externalUrl: result.externalUrl && /^https?:\/\//i.test(result.externalUrl) ? result.externalUrl : null,
+        providerResponse: JSON.stringify(result.raw ?? null).slice(0, 8000),
+        publishedAt: new Date(),
+      },
+    });
+    await tx.contentItem.update({ where: { id: item.id }, data: { status: "published", publishedAt: new Date(), scheduledFor: null } });
+    await recordActivity({
+      workspaceId: item.workspaceId,
+      type: "publication_success",
+      actorType: "system",
+      summary: `Published "${item.title}" via ${adapter}${result.externalId ? ` (provider id ${result.externalId})` : ""}.`,
+      meta: { ...about, externalId: result.externalId },
+    }, tx);
   });
   await markStage(item.workspaceId, "activation", "done").catch(() => {});
   return { ok: true, status: "published", message: "Published and confirmed by the provider." };
@@ -292,27 +312,29 @@ async function recordManualPublicationInner(input: { contentItemId: string; work
   if (!isExportableContent(item)) return { ok: false, message: "Content must be approved before a manual publication can be recorded." };
 
   try {
-    await prisma.publication.create({
-      data: {
-        contentItemId: item.id,
-        provider: "manual",
-        status: "published",
-        externalUrl: validated.toString(),
-        providerResponse: JSON.stringify({ recordedManually: true, url: validated.toString() }),
-        publishedAt: new Date(),
-        manual: true,
-        // One manual publication per item: the unique key makes a concurrent
-        // second recording fail in the database instead of creating a duplicate.
-        idempotencyKey: `${item.id}:manual`,
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.publication.create({
+        data: {
+          contentItemId: item.id,
+          provider: "manual",
+          status: "published",
+          externalUrl: validated.toString(),
+          providerResponse: JSON.stringify({ recordedManually: true, url: validated.toString() }),
+          publishedAt: new Date(),
+          manual: true,
+          // One manual publication per item: the unique key makes a concurrent
+          // second recording fail in the database instead of creating a duplicate.
+          idempotencyKey: `${item.id}:manual`,
+        },
+      });
+      await tx.contentItem.update({ where: { id: item.id }, data: { status: "published", publishedAt: new Date() } });
+      await recordActivity({ workspaceId: input.workspaceId, type: "publication_success", summary: `Manual publication recorded for "${item.title}" at ${validated.host} (user-confirmed).`, meta: { contentItemId: item.id, ...(item.campaignId ? { campaignId: item.campaignId } : {}), manual: true } }, tx);
     });
   } catch (err) {
     // A concurrent recording won the unique idempotency key: same outcome.
     if ((err as { code?: string }).code === "P2002") return { ok: true, message: "Manual publication already recorded." };
     throw err;
   }
-  await prisma.contentItem.update({ where: { id: item.id }, data: { status: "published", publishedAt: new Date() } });
-  await recordActivity({ workspaceId: input.workspaceId, type: "publication_success", summary: `Manual publication recorded for "${item.title}" at ${validated.host} (user-confirmed).`, meta: { contentItemId: item.id, manual: true } });
   await markStage(input.workspaceId, "activation", "done").catch(() => {});
   return { ok: true, message: "Manual publication recorded." };
 }

@@ -63,10 +63,15 @@ const envSchema = z.object({
   // The signing secret Stripe gives the webhook endpoint. Empty: deliveries are
   // refused (503) rather than trusted, and no plan credits are granted.
   STRIPE_WEBHOOK_SECRET: z.string().default(""),
+  // The secret SocialFlow Lite signs its webhooks with (its WEBHOOK_SECRET). Empty:
+  // deliveries are refused (503) and Banyan keeps learning outcomes by polling.
+  SOCIALFLOW_WEBHOOK_SECRET: z.string().default(""),
   WORKER_SECRET: z.string().default(DEV_WORKER_SECRET),
   // Daily cap on live managed-model calls per workspace (quota applies to live
   // calls only; the labeled template fallback is never quota-limited). One
   // agentic run consumes one unit of the same quota (ADR-007).
+  // US-061: free credits per organization and calendar month, unused ones lapse at month end. 0 turns it off.
+  FREE_MONTHLY_CREDITS: z.coerce.number().int().min(0).max(10_000).default(25),
   MODEL_MAX_CALLS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000).default(500),
   // Agentic runtime selection (ADR-006/007). "direct" = one model call per
   // task (default, always available). "opencode" = the embedded OpenCode host

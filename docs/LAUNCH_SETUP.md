@@ -193,19 +193,25 @@ use. Onboarding gives one-click research links for them instead. Details: [ONBOA
 
 ## 7. Connect Banyan to SocialFlow and prove it
 
-1. In Vercel set `SOCIALFLOW_API_URL=https://social.banyan-ai.app`, `SOCIALFLOW_TRANSPORT=mcp`,
+1. In Vercel set `SOCIALFLOW_API_URL=https://social.banyan-ai.app`, `SOCIALFLOW_TRANSPORT=rest`,
    `SOCIALFLOW_VERIFIED=false`, and redeploy.
 2. On `https://www.banyan-ai.app` → **Publishing**: add the SocialFlow connection with the key from step 5, then
    connect your own LinkedIn and X accounts.
 3. **Smoke test with real accounts**, from your own computer in the Banyan repository:
 
    ```bash
-   SOCIALFLOW_API_URL=https://social.banyan-ai.app SOCIALFLOW_API_KEY=<key> SOCIALFLOW_TRANSPORT=mcp npm run smoke:socialflow
-   SOCIALFLOW_API_URL=https://social.banyan-ai.app SOCIALFLOW_API_KEY=<key> SOCIALFLOW_TRANSPORT=mcp npm run smoke:socialflow -- --publish
+   SOCIALFLOW_API_URL=https://social.banyan-ai.app SOCIALFLOW_API_KEY=<key> SOCIALFLOW_TRANSPORT=rest npm run smoke:socialflow
+   SOCIALFLOW_API_URL=https://social.banyan-ai.app SOCIALFLOW_API_KEY=<key> SOCIALFLOW_TRANSPORT=rest npm run smoke:socialflow -- --publish
    ```
 
    The second command publishes one LinkedIn post and one two-post X thread and reads them back. Delete them after.
 4. Only when that passes: `SOCIALFLOW_VERIFIED=true` in Vercel, and redeploy.
+5. Optional: let SocialFlow tell Banyan the moment a post goes out or an account needs reconnecting, instead of
+   Banyan finding out at its next check. Generate one secret with `openssl rand -hex 32`. Set it as
+   `SOCIALFLOW_WEBHOOK_SECRET` in Vercel and redeploy; then, in the SocialFlow server's `.env`, set
+   `WEBHOOK_SECRET` to the same value and `WEBHOOK_URL=https://www.banyan-ai.app/api/webhooks/socialflow`, and run
+   `docker compose up -d --build`. Use the `www` address: a redirect would break the delivery. Without this,
+   everything still works by polling.
 
 **Done when:** `/api/health` is green, the cron runs (visible in Vercel → Cron Jobs or the
 external scheduler's log), and one Banyan post is live on LinkedIn and one on X. Tell me, and I'll run the browser

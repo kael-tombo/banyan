@@ -187,3 +187,81 @@ npm run dev               # sign in: SEED_USER_EMAIL / SEED_USER_PASSWORD
 - The running stack is still `AGENT_RUNTIME=direct` and this machine's Node is 22, so the tools are not exercised unless the runtime is set to `opencode` on Node 24 with model tiers.
 - A measured commander run on a live model that calls both propose tools.
 - Plan and strategy proposals from chat (the table is generic; acceptance needs a goal/strategy decision first).
+
+## Vision review and end-to-end story traceability (2026-12-12)
+
+**Review**
+- Vision/goal set reviewed: `vision.md` (philosophy, sound), `STRATEGY.md` (accepted strategy), the strategy library (`docs/strategy/`, 2026-11-28) and `docs/product/PRODUCT_REQUIREMENTS.md` (living requirements). All coherent; two facts had drifted in STRATEGY.md and are now corrected: publishing runs through **SocialFlow.ai** (Postiz removed) and **billing is built** on Stripe. §9/§10 status tables and Appendix A were brought in line with the code.
+- Found the story system had forked: a generated US backlog (77 stories) and a hand-written BOS backlog (72 stories) tracked in three places, with stale statuses and no anchor to the vision.
+
+**Done**
+- Unified backlog: 86 stories in `scripts/backlog/stories-*.mjs`, one generated set of docs.
+- Every story anchors to a stage of the STRATEGY.md §7 founder journey (or foundation / end-to-end suites); the generator validates coverage — a story without an anchor or a stage without a story fails `render.mjs --check`.
+- New generated doc `docs/VISION_STORY_MAP.md`: the promise, the nine stages with their stories and statuses, the coverage read-out and the end-to-end workflow (goal → story → build → verify → regenerate).
+- Status refresh with evidence: 24 stories moved from Backlog/Review to Done, 4 to Review, 1 to In Progress; blockers updated where SocialFlow Lite unblocked them.
+- Six new stories for work built after the backlog froze: US-078 cycle report, US-079 chat proposals, US-080 Stripe checkout, US-081 supervised autonomy, US-082 opt-in continuous cycles, US-083 multi-product organizations (anchors the BOS backlog).
+- Backlog summary now: **86 stories · Done 59 · Ready 2 · Backlog 10 · Blocked 1**; P0 not-Done: US-010/011 (production SMTP), US-019, US-037, US-049, US-075.
+
+**Not started**
+- The BOS backlog still lives in `docs/user-stories/MULTI_PRODUCT_BACKLOG.md` (detailed) — only its anchor US-083 is in the generated set. Fully migrating BOS-001…072 into the generated pipeline is a follow-up.
+
+## Onboarding story review — deep pass (2026-12-12)
+
+Focused review of every onboarding story against the code. The onboarding epic is now 11 stories: US-018, US-019, US-020, US-026, US-038, US-039, US-040, US-041, US-084, US-085, US-086 (plus the onboarding-adjacent PROFILE and AUTH stories US-010–015, US-021–025).
+
+**Done**
+- Added the three missing stories that the 360° onboarding actually implements: US-084 *Onboarding is the first cycle* (4-step intake: site → confirm → market → first cycle; detailed setup as an alternative; explore-first; completes with the first cycle), US-085 *Read the market around the product* (sourced competitors, threads, people, opportunities; founder edits steer a rescan), US-086 *Trend radar* (official APIs where allowed, one-click research elsewhere, idea → cycle angle). All three Done with ONBOARDING_360.md + CI-journey evidence.
+- US-025 (analysis failure) → Done: the failed state IS rendered on `/app/product` with Try again / Describe it yourself, and the intake returns to the URL step with retry / start-from-scratch.
+- US-018/019/026/039 re-grounded: US-018 notes the nine-stage tracker now backs "Detailed setup"; US-019 pins the real remaining gap (schedule entry/display still uses the browser zone, not the workspace zone — the autonomy scheduler does use it); US-026 lists exactly what is wired (tone/language/themes/avoid/CTA into generation and banned-term checks) and what remains (structured do/don't lists, guidelines); US-039's remaining scope is frequency/formats/audience-focus.
+
+**Verified against code**: onboarding completes when the first cycle starts (`POST /api/profile` sets `onboardingCompletedAt`, applies the browser zone while the workspace holds the default, records `onboarding_complete`); stage marks converge from wizard saves, analysis, campaign creation and first publication (`markStage` in onboarding, analysis-runner, campaigns, publishing); the landing hero prefills the intake URL (`?url=`); "Look around first" never gates.
+
+**Remaining onboarding gaps (open stories)**: US-019 time-zone display, US-026 guidelines, US-039 frequency/formats, US-010/011 production email verification, US-077 landing promise copy.
+
+## Signed SocialFlow webhooks (US-036, 2026-12-13)
+
+**Done**
+- `POST /api/webhooks/socialflow`: HMAC-SHA256 over the raw body, 300 s window, one row per event id. 503 without a secret, 401 on a bad signature, 500 (so Lite redelivers) when applying fails.
+- An event never decides an outcome. It brings the publication's next status read forward; SocialFlow's own answer still decides. A forged event can at worst cause one early read.
+- "Reconnect" and "expiring" account events become an activity entry in each workspace whose own key can see that account.
+- Config: `SOCIALFLOW_WEBHOOK_SECRET` (one variable turns both sides on in docker-compose; `WEBHOOK_URL` + `WEBHOOK_SECRET` on the standalone SocialFlow server). Unset, polling works as before.
+
+**Left**
+- SocialFlow Lite's sender is on `feat/linkedin-refresh-and-webhooks`; merge it into `socialflow-lite` (the branch Docker and CI build). Until then CI prints SKIP for the delivery check.
+- A post Banyan gave up on that later goes out is still only noticed when someone retries it (`checkPriorAttempts`).
+
+## Agent definitions version themselves (2026-12-13)
+
+Found in the founder-journey run: with `AGENT_RUNTIME=platform`, every agent run failed with 409 because Banyan registered each definition as version 1 while the platform already held different content under it, and versions there are immutable. A definition's version is now a fingerprint of its content (`contentVersion`), and workflows and runs follow it. Covered by a unit test that applies the platform's own rule; not yet run against the live local platform.
+
+## Time zones, schedules that go out, and failure paths (US-019, US-075, 2026-12-13)
+
+**Fixed**
+- **Posts scheduled from the editor never went out.** The button marked the content as scheduled but created no publication, and the worker only delivers publications. It now goes through the same path as the autopilot, and refuses at once when no connection could send it. A migration returns stuck posts to Approved, so a missed time does not go out by surprise.
+- **Two time zones.** Onboarding saved one on the workspace (used by the autopilot), the Workspace page another on the profile (named by the calendar), and times were entered in the browser's. The workspace's is now the only one. A migration keeps a zone chosen on the Workspace page.
+- Retries no longer come sooner than a provider's Retry-After; a double click on Publish no longer answers with a server error; published content is no longer reported as "must be approved".
+
+**Added**
+- `scripts/failure-paths-check.ts` in CI: every mandatory failure scenario, with the stored state and the founder's message.
+
+## Account security, notifications and the audit log (US-015, US-065, US-072, 2026-12-14)
+
+**Added**
+- Settings → Security: change the password, see where the account is signed in, sign out one device or all others.
+- A notification bell: what waits on the founder and what went wrong, each linking to the item.
+- An audit log at /app/activity/log: every approval, publication and credit movement, linked to its post, campaign and ledger entry.
+
+**Fixed**
+- Approving a draft now covers exactly the text that was checked. If it changed or was decided in between, the approval is refused instead of applying to copy nobody reviewed.
+- A publishing outcome and its log entry are one write, so a crash cannot leave one without the other.
+
+## Distribution preferences and expiring credits (US-039, US-061, 2026-12-14)
+
+**Added**
+- Founders choose platforms, posts per week, formats and the audience to focus on (onboarding and Workspace). The next strategy follows them, with or without a model.
+- Every credit grant is a batch with its own expiry, or none, and the one that expires soonest is spent first. The credits page lists them, and a notification comes seven days before any lapse.
+- 25 free credits a month from an organization's second month, unless a paid plan is active. `FREE_MONTHLY_CREDITS` changes or disables it.
+- `npm run credits:grant` takes `--expires YYYY-MM-DD`.
+
+**Changed**
+- Credits from a paid invoice lapse when the paid period ends, as the price book says. Credits granted before this release keep no expiry.

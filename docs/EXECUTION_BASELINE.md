@@ -39,7 +39,7 @@ The brief's deliverables largely exist under equivalent paths; new duplicates we
 
 | Brief artifact | Existing equivalent | State |
 | --- | --- | --- |
-| 60+ user stories | `docs/USER_STORIES.md` (77 stories), `docs/user-stories.json` (77) | Present |
+| 60+ user stories | `docs/USER_STORIES.md` (86 stories), `docs/user-stories.json` (86) | Present |
 | Dependency graph | `docs/USER_STORY_DEPENDENCIES.md`, `docs/user-stories.json` (`criticalPath`) | Present |
 | Sprint/release plan | `docs/SPRINT_PLAN.md`, `docs/IMPLEMENTATION_ROADMAP.md` | Present |
 | Frontend/backend/database/infra audit | `docs/PROJECT_AUDIT.md`, `docs/CURRENT_ARCHITECTURE.md`, `docs/MVP_GAP_ANALYSIS.md`, `docs/TECHNICAL_DEBT.md` | Present |

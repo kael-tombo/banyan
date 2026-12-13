@@ -28,6 +28,7 @@ model User {
   attributedCampaignId  String?
   attributedSource      String?
   sessions              Session[]
+  notificationReads     NotificationRead[]
   apiTokens             ApiToken[]
   organizationMembers   OrganizationMember[]
   oauthAccounts         OAuthAccount[]
@@ -109,12 +110,29 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+  // US-015: refreshed at most every few minutes; the user agent is for recognising a device, not for security.
+  lastSeenAt DateTime @default(now())
+  userAgent  String?
 
   @@index([userId])
 }
 
+/// US-072: what one person has read. Notifications themselves are composed from current state.
+model NotificationRead {
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  key         String
+  readAt      DateTime  @default(now())
+
+  @@id([userId, workspaceId, key])
+  @@index([workspaceId])
+}
+
 model Workspace {
   id        String   @id @default(cuid())
+  notificationReads NotificationRead[]
   // ADR-005: a workspace is one product of an organization.
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -167,6 +185,7 @@ model Workspace {
   strategies      Strategy[]
   creditEntries   CreditEntry[]
   creditAccount   CreditAccount?
+  creditBatches   CreditBatch[]
   subscriptions   BillingSubscription[]
   recommendations Recommendation[]
   modelCalls      ModelCall[]
@@ -230,6 +249,9 @@ model ProductProfile {
   channels        String   @default("[]")
   // JSON: { tone, language, themes, avoid, cta, approvalPreference }
   brandVoice      String   @default("{}")
+  // JSON: { postsPerWeek, formats, audienceFocus } (US-039, src/lib/strategy/preferences.ts)
+  distribution    String   @default("{}")
+  // Unused since 2026-12: Workspace.timeZone is the only time zone (US-019).
   timezone        String   @default("UTC")
   // Structured profile from the website analysis (US-022/US-023), JSON arrays of strings
   features           String    @default("[]")
@@ -854,6 +876,8 @@ model CreditEntry {
   idempotencyKey String
   // The reserve entry a settle/release belongs to
   reservationKey String?
+  // JSON [{ batchId, amount }]: the batches a reserve took its credits from (US-061)
+  draws          String?
   campaignId     String?
   note           String    @default("")
   createdAt      DateTime  @default(now())
@@ -861,6 +885,22 @@ model CreditEntry {
   @@unique([workspaceId, idempotencyKey])
   @@index([workspaceId, createdAt])
   @@index([workspaceId, reservationKey])
+}
+
+/// One grant of credits with its own expiry, or none (US-061). The sum of
+/// `remaining` always equals the account's available balance.
+model CreditBatch {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  note        String    @default("")
+  amount      Int
+  remaining   Int
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, remaining])
+  @@index([expiresAt])
 }
 
 /// Cached balance per workspace (US-055/062). It is the row reservations lock,
@@ -893,6 +933,14 @@ model BillingSubscription {
   updatedAt         DateTime  @updatedAt
 
   @@index([workspaceId, status])
+}
+
+/// One row per SocialFlow webhook event already handled, keyed by its event id
+/// (ADR-07: delivery is at least once), so a redelivery is recognised.
+model SocialFlowEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now())
 }
 
 /// One row per Stripe event already applied, keyed by Stripe's event id, so a

@@ -57,4 +57,11 @@ describe("operator credit grant arguments (blocker 11 interim)", () => {
     expect(parseGrantArgs(["banyan", "100000", "too many"])).toHaveProperty("error");
     expect(parseGrantArgs(["banyan", "10", "x"])).toHaveProperty("error");
   });
+
+  it("takes an optional last day, and refuses one that is past or not real (US-061)", () => {
+    expect(parseGrantArgs(["banyan", "100", "launch", "promo", "--expires", "2099-03-31"])).toEqual({ target: "banyan", amount: 100, reason: "launch promo", expiresAt: new Date("2099-04-01T00:00:00Z") });
+    for (const bad of ["2099-02-31", "2020-01-01", "soon", undefined]) {
+      expect(parseGrantArgs(["banyan", "100", "launch promo", "--expires", ...(bad ? [bad] : [])])).toHaveProperty("error");
+    }
+  });
 });

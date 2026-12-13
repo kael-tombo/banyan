@@ -6,6 +6,14 @@
 
 **What this document is:** the definitive answer to the autonomous-distribution brief. It supersedes the diagnosis-first draft. The central recommendation in that draft — *make the MVP execute one complete distribution cycle, not produce a report* — is accepted. The diagnosis remains an input, not the product.
 
+> **Status (2026-12-12).** This document remains the accepted strategy. Operational status lives in
+> [docs/mvp-blockers/README.md](docs/mvp-blockers/README.md), [docs/DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md)
+> and the user-story backlog ([docs/USER_STORIES.md](docs/USER_STORIES.md), mapped to this document's journey in
+> [docs/VISION_STORY_MAP.md](docs/VISION_STORY_MAP.md)). Market research and pricing here were refreshed in the
+> strategy library ([docs/strategy/README.md](docs/strategy/README.md), 2026-11-28). Two facts have moved since v2
+> was written, and the tables below are corrected for them: publishing runs through **SocialFlow.ai** (Postiz was
+> removed), and **billing is built** on Stripe.
+
 ---
 
 ## The recommendation in one page
@@ -275,13 +283,13 @@ The architecture is **one orchestrator with role-specific handlers**, not a comp
 | Role | Responsibility | Inputs | Outputs | Human gate | MVP status |
 | --- | --- | --- | --- | --- | --- |
 | **Orchestrator** | Owns the cycle state, dependencies, retries, recovery and audit. Decides what is ready to run next. | Plan, task states, approvals, failures | Executed cycle, status, logs | None for coordination; all consequential actions gated | **Built** |
-| **Product Intelligence** | Reads the product and update; extracts offer, audience, proof, pricing, differentiators; labels provenance. | URL, launch note, repo, manual context | Editable product snapshot | Founder corrects facts | **Partial** — profile exists, URL ingestion does not |
-| **Research** | Produces sharp questions, hypothesis angles, competitor hypotheses and the sources needed to settle them. | Snapshot, objective | Research brief | None; labelled hypotheses | **Partial** — no live web access |
-| **Strategist** | Proposes the objective, audience, positioning, three channel bets and the rationale. | Snapshot, research, constraints | Strategy brief + cycle plan | Founder approves strategy and plan | **Partial** — strategy agent exists, not URL-grounded |
-| **Creative Director** | Turns strategy into three format-specific briefs that fit the channel and voice. | Strategy, brand voice, prior learning | Content briefs | Founder edits | **Partial** |
+| **Product Intelligence** | Reads the product and update; extracts offer, audience, proof, pricing, differentiators; labels provenance. | URL, launch note, repo, manual context | Editable product snapshot | Founder corrects facts | **Built** — SSRF-safe intake, structured analysis, approvable profile (US-021–024) |
+| **Research** | Produces sharp questions, hypothesis angles, competitor hypotheses and the sources needed to settle them. | Snapshot, objective | Research brief | None; labelled hypotheses | **Partial** — onboarding 360° reads competitors, threads and trends from public sources; no verified paid research provider |
+| **Strategist** | Proposes the objective, audience, positioning, three channel bets and the rationale. | Snapshot, research, constraints | Strategy brief + cycle plan | Founder approves strategy and plan | **Built** — cited, versioned strategy grounded in the approved profile (US-042/043) |
+| **Creative Director** | Turns strategy into three format-specific briefs that fit the channel and voice. | Strategy, brand voice, prior learning | Content briefs | Founder edits | **Built** — one draft per channel and format from the approved strategy (US-044) |
 | **Producer** | Writes the LinkedIn post, X thread, short-video script and media instructions; preserves revisions. | Briefs, snapshot, voice | Three assets + media brief | Founder edits and approves each | **Built for text; script-only video** |
-| **Publisher** | Validates connections, publishes or schedules, confirms provider responses, handles retries and blocked states. | Approved assets, connections | Publications with URLs/IDs | Approval already recorded | **Built; unverified live** |
-| **Analyst** | Reads real outcomes, states limitations, evaluates the hypothesis and proposes the next move. | Publications, tracked links, events, metrics | Results report + recommendation | Founder accepts/dismisses | **Built; heuristic verdicts** |
+| **Publisher** | Validates connections, publishes or schedules, confirms provider responses, handles retries and blocked states. | Approved assets, connections | Publications with URLs/IDs | Approval already recorded | **Built; unverified live** — REST + MCP against SocialFlow Lite in CI; live developer apps pending |
+| **Analyst** | Reads real outcomes, states limitations, evaluates the hypothesis and proposes the next move. | Publications, tracked links, events, metrics | Results report + recommendation | Founder accepts/dismisses | **Built** — cycle report with honest zeros and evidence-cited recommendations |
 | **Human** | Sets objective and boundaries, approves strategy and assets, handles exceptions. | Proposals, diffs, evidence | Decisions and audit trail | — | **Built** |
 
 **Design rules**
@@ -300,26 +308,26 @@ The architecture is **one orchestrator with role-specific handlers**, not a comp
 
 | Capability | Why it is P0 | Current state |
 | --- | --- | --- |
-| Product intake: public URL, launch note, or manual entry | The cycle starts from the product, not a blank prompt. | **Partial** — manual profile exists; URL ingestion does not |
-| Editable product snapshot with provenance | The founder must see and correct what Banyan understood. | **Not built** as a snapshot; profile fields exist |
-| One objective and success metric per cycle | Every campaign must have an objective. | **Partial** — goals and plans exist |
-| One strategy proposal with three channel bets and rationale | The decision layer competitors lack. | **Partial** — strategy agent exists |
-| One cycle plan: three formats, two live channels + one manual, cadence, metric | Makes the promise bounded and executable. | **Partial** — workflow template exists |
+| Product intake: public URL, launch note, or manual entry | The cycle starts from the product, not a blank prompt. | **Built** — SSRF-safe URL intake + manual entry (US-021) |
+| Editable product snapshot with provenance | The founder must see and correct what Banyan understood. | **Built** — approvable profile with provenance (US-022/023) |
+| One objective and success metric per cycle | Every campaign must have an objective. | **Built** — goals with explicit metric/target/window |
+| One strategy proposal with three channel bets and rationale | The decision layer competitors lack. | **Built** — cited strategy with approve/reject (US-042/043) |
+| One cycle plan: three formats, two live channels + one manual, cadence, metric | Makes the promise bounded and executable. | **Built** — campaign lifecycle and plan (US-046) |
 | Three assets: LinkedIn post, X thread, short-video script | Demonstrates channel-native adaptation, not one post copied three times. | **Built for text; script-only video** |
 | Approval queue with edit history and re-approval | The trust boundary. | **Built** |
-| Publish to LinkedIn and X through Postiz | Actual execution, not a draft folder. | **Built; unverified with live credentials** |
+| Publish to LinkedIn and X through SocialFlow.ai | Actual execution, not a draft folder. | **Built; unverified with live credentials** (tested against SocialFlow Lite in CI) |
 | Manual publication with a live URL | Honest fallback for video and unconnected channels. | **Built** |
 | Tracked links + first-party visits/signups | The outcome layer. | **Built** |
-| Results report with explicit limitations | Proves honesty and makes the next decision possible. | **Partial** — measurement exists, no cycle report |
-| Next-cycle proposal with evidence and confidence | Closes the loop. | **Partial** — recommendations exist |
+| Results report with explicit limitations | Proves honesty and makes the next decision possible. | **Built** — cycle report (US-078) |
+| Next-cycle proposal with evidence and confidence | Closes the loop. | **Built** — cycle recommender (US-078/US-059) |
 | Execution audit: states, retries, provider responses | Makes the system observable. | **Built** |
-| Auth, workspace isolation, role checks | Non-negotiable trust foundation. | **Built** |
-| Billing and quotas, if the cycle is paid | A paid product needs a way to be paid. | **Not built** |
+| Auth, workspace isolation, role checks | Non-negotiable trust foundation. | **Built** — incl. organizations, product roles, multi-product isolation |
+| Billing and quotas, if the cycle is paid | A paid product needs a way to be paid. | **Built; unverified live** — Stripe checkout, plan credits (US-080) |
 
 ### P1 — after the first ten paying workspaces
 
 - **Level 2 supervised autonomy:** channel/topic rules, max posts per day, blackout dates, auto-approval of routine assets within policy, exception escalation, weekly digest, one-click kill switch.
-- **Direct LinkedIn OAuth** for personal-profile posting, reducing the Postiz dependency.
+- **Direct LinkedIn OAuth** for personal-profile posting, reducing the SocialFlow.ai dependency.
 - **External research provider** with citations, so competitor and market claims become sourced rather than hypotheses.
 - **Image generation and media briefs** for post visuals; object storage for assets.
 - **Scheduling and calendar** for founders who want a planned cadence.
@@ -449,11 +457,11 @@ Continuous cycles within explicit policy, budget and rate limits; sampling for h
 | **Product intake** | Fetch a public product page; accept a launch note or manual entry | Safe URL fetch — **not built**; manual profile — **built** | Manual entry | Public pages only; no auth, private networks or oversized responses |
 | **Model** | Structured strategy, content and analysis | OpenAI-compatible provider — **built**; labelled template fallback — **built** | Deterministic template, clearly labelled | Quotas and a usage ledger exist |
 | **Research** | Questions, hypotheses and sources needed | No live provider — **not built** | Hypothesis briefs, explicitly labelled | Do not sell market intelligence until a verified source is integrated |
-| **Publishing** | LinkedIn and X | Postiz adapter — **built, unverified live** | Manual publication with live URL — **built** | Provider-neutral interface; credentials encrypted server-side |
-| **Publishing (scale)** | Remove the Postiz dependency | Direct LinkedIn personal OAuth — **P1** | Postiz or manual | Company pages require Community Management API review |
+| **Publishing** | LinkedIn and X | SocialFlow.ai adapter — **built, unverified live** (tested against SocialFlow Lite in CI) | Manual publication with live URL — **built** | Provider-neutral interface; credentials encrypted server-side |
+| **Publishing (scale)** | Verified live publishing and direct platform OAuth | Direct LinkedIn personal OAuth — **P1** | SocialFlow.ai or export/manual | Company pages require Community Management API review |
 | **Media** | Text posts, X thread, short-video script | Text — **built**; video script — **built** | Manual production | Image generation — P1; video generation/editing — P2/partner |
 | **Analytics** | Visits and signups per content item | Tracked links + first-party events — **built** | Manual metrics | Provider engagement metrics are not collected today |
-| **Billing** | Charge for the cycle | No integration — **not built** | — | Required before a paid launch |
+| **Billing** | Charge for the cycle | Stripe checkout for plans; one plan-credit grant per paid invoice — **built, unverified live** | `npm run credits:grant` ledger grant | Live verification needs a Stripe account |
 | **Notifications** | Remind the founder to approve or review | Not built | In-app only | P1 |
 | **Storage** | Store generated media | Not built | None | P1, when media generation ships |
 | **CRM / email** | Out of scope | — | — | Do not build in the MVP |
@@ -482,7 +490,7 @@ Continuous cycles within explicit policy, budget and rate limits; sampling for h
 
 **What is real today versus the roadmap**
 
-- Real: product profile, strategy drafts, text content, approval gate, Postiz adapter, tracked links, first-party events, agent runtime, audit.
+- Real: product profile, strategy drafts, text content, approval gate, SocialFlow.ai adapter (REST + MCP), tracked links, first-party events, agent runtime, audit.
 - Partial: URL intake, live publishing, media (script only), research (hypotheses), recommendations (heuristic).
 - Roadmap: Level 2 autonomy, image/video generation, external research, direct LinkedIn OAuth, benchmarks.
 
@@ -662,17 +670,17 @@ This is the honest baseline, not roadmap credit.
 | Strategy and content generation | **Built** | Strategy agent, content drafts, revisions, labelled fallback |
 | Three formats (LinkedIn, X, short-video) | **Built** | Channels and formats in `formats.ts`; video is script-only |
 | Approval gate | **Built** | `isExportableContent`, recorded `approvedById`, edit resets status |
-| Postiz publishing (LinkedIn, X) | **Built, unverified live** | Adapter, idempotency, blocked states, bounded retries |
+| SocialFlow.ai publishing (LinkedIn, X) | **Built, unverified live** | SocialFlow.ai adapter (REST + MCP) tested against SocialFlow Lite in CI; idempotency, blocked states, bounded retries |
 | Manual publication with live URL | **Built** | Manual path in publishing |
 | Tracked links and first-party attribution | **Built** | `/t/[slug]`, visitor cookie, signup attribution |
 | Measurement, evaluation, recommendation | **Built, heuristic** | Measure/evaluate/recommend handlers; confidence thresholds |
 | Learning memory | **Built, partial** | Concluded experiments feed the next plan; per workspace |
 | Execution audit and status | **Built** | Task runs, provider responses, activity events |
-| URL ingestion and product snapshot | **Not built** | No fetch/scrape code; launch audit deferred it |
-| Live market/competitor research | **Not built** | Research handler states no web access |
-| Level 2 supervised autonomy | **Not built** | No rule engine, digest or auto-approval policy |
-| Billing and subscriptions | **Not built** | No billing integration; growth-loop catalogue says so |
-| Direct LinkedIn OAuth | **Not built** | Only Postiz exists |
+| URL ingestion and product snapshot | **Built** | SSRF-safe intake, structured analysis with provenance, approvable profile (US-021–024) |
+| Live market/competitor research | **Partial** | Onboarding 360° reads public competitors, threads and trends; no verified paid research provider |
+| Level 2 supervised autonomy | **Built** | Autonomy policy, digest, earned trust, opt-in continuous cycles (US-081/082) |
+| Billing and subscriptions | **Built, unverified live** | Stripe checkout for plans; one credit grant per paid invoice; live Stripe account pending |
+| Direct LinkedIn OAuth | **Not built** | Only SocialFlow.ai exists |
 | Image/video generation | **Not built** | Text and video scripts only |
 | Team collaboration, notifications | **Not built** | Membership model exists; no invites or seats |
 | Production deployment | **Not done** | No hosting configuration; runbook exists |
@@ -680,7 +688,7 @@ This is the honest baseline, not roadmap credit.
 **Implications for the MVP**
 
 - The complete-cycle thesis is **closer to the code** than the report thesis: the agent runtime, three formats, approval gate, publishing and measurement already exist.
-- The blockers are concrete: URL intake, one live publication (not just the adapter), a cycle report/next-cycle UX, and billing if the cycle is paid.
+- The blockers are concrete: one live publication (not just the adapter, verified against a real account), a production host, a live model provider, email delivery, and a live Stripe account. Tracked in [docs/mvp-blockers/README.md](docs/mvp-blockers/README.md).
 - The onboarding plan currently maps the goal metric into both audience pain and outcome, so the first plan is weaker than the context already captured. Fix this with the snapshot rewrite.
 - The product's honesty posture is an asset. Do not trade it for a more impressive demo.
 
@@ -785,4 +793,4 @@ Publishing accounts are owned by the customer; Banyan does not resell platform a
 
 Internal evidence: [README.md](README.md), [vision.md](vision.md), [philosophy.md](philosophy.md), [progress.md](progress.md), [docs/LAUNCH_AUDIT.md](docs/LAUNCH_AUDIT.md), [docs/IMPLEMENTATION_REPORT.md](docs/IMPLEMENTATION_REPORT.md), [onboarding route](src/app/api/onboarding/route.ts), [planning handler](src/lib/agents/handlers/planning.ts), [distribution handler](src/lib/agents/handlers/distribution.ts), [publishing boundary](src/lib/publishing/types.ts), [growth-loop catalogue](src/lib/growth-loop.ts).
 
-**Caveats.** Competitor prices are public snapshots, not audited contracts. No customer interviews or market-sizing study have been run; the ICP and willingness to pay are hypotheses. Publishing has not been exercised with live Postiz credentials in this environment. The "autonomous" language describes the long-term operating model; the MVP claim is approved execution.
+**Caveats.** Competitor prices are public snapshots, not audited contracts. No customer interviews or market-sizing study have been run; the ICP and willingness to pay are hypotheses. Publishing has not been exercised with live SocialFlow.ai credentials in this environment. The "autonomous" language describes the long-term operating model; the MVP claim is approved execution.

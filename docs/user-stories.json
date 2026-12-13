@@ -1,19 +1,16 @@
 {
-  "generated": "2026-11-03",
+  "generated": "2026-12-13",
   "source": "scripts/backlog/stories-*.mjs",
   "totals": {
-    "stories": 77,
-    "done": 35,
+    "stories": 86,
+    "done": 67,
     "ready": 2,
-    "backlog": 24,
-    "blocked": 3
+    "backlog": 5,
+    "blocked": 1
   },
   "criticalPath": [
-    "US-039",
-    "US-040",
-    "US-041",
-    "US-074",
-    "US-075"
+    "US-010",
+    "US-011"
   ],
   "stories": [
     {
@@ -25,6 +22,8 @@
       "status": "Done",
       "sprint": 1,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "developer or operator",
         "want": "to start Banyan with `docker compose up -d --build`",
@@ -86,6 +85,8 @@
       "status": "Done",
       "sprint": 1,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "operator",
         "want": "a small, non-root production image on the same Node version as development",
@@ -142,6 +143,8 @@
       "status": "Done",
       "sprint": 1,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "operator",
         "want": "migrations to run once, before web and worker start",
@@ -197,6 +200,8 @@
       "status": "Done",
       "sprint": 1,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "new developer",
         "want": "a README and deployment guide with the exact commands",
@@ -252,6 +257,8 @@
       "status": "Done",
       "sprint": 1,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "the platform",
         "want": "to enqueue background work durably",
@@ -310,6 +317,8 @@
       "status": "Done",
       "sprint": 1,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "founder",
         "want": "scheduled posts and analyses to run within seconds",
@@ -367,6 +376,8 @@
       "status": "Done",
       "sprint": 1,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "operator",
         "want": "rate limits shared across processes and restarts",
@@ -422,6 +433,8 @@
       "status": "Backlog",
       "sprint": 2,
       "wave": 1,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "developer",
         "want": "separate dev, test and production configurations",
@@ -474,6 +487,8 @@
       "status": "Done",
       "sprint": 2,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "operator",
         "want": "a health endpoint that reports each dependency",
@@ -528,6 +543,8 @@
       "status": "Review",
       "sprint": 2,
       "wave": 1,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "the platform",
         "want": "to send transactional email through a configured SMTP provider",
@@ -587,6 +604,8 @@
       "status": "Review",
       "sprint": 2,
       "wave": 2,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "new user",
         "want": "to confirm my email address",
@@ -646,6 +665,8 @@
       "status": "Review",
       "sprint": 2,
       "wave": 2,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "user who forgot my password",
         "want": "to reset it by email",
@@ -705,6 +726,8 @@
       "status": "Done",
       "sprint": 0,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "founder",
         "want": "to create an account with email and password",
@@ -757,6 +780,8 @@
       "status": "Done",
       "sprint": 0,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "user",
         "want": "to sign in and out securely",
@@ -806,9 +831,11 @@
       "epic": "Authentication and account management",
       "code": "AUTH",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 3,
-      "wave": 1,
+      "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "user",
         "want": "to change my password and sign out other devices",
@@ -848,7 +875,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-12-14: Settings → Security changes the password (current one required, limited per account, other sessions and open reset links ended) and lists sessions by device with sign-out for one or all others. E2E: a revoked device gets 401 on its next request, another person's attempt gets 404, the old password stops working",
       "blocker": null
     },
     {
@@ -860,6 +887,8 @@
       "status": "Done",
       "sprint": 0,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "founder",
         "want": "my data invisible to other workspaces",
@@ -911,6 +940,8 @@
       "status": "Backlog",
       "sprint": 5,
       "wave": 3,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "founder",
         "want": "to invite a teammate with a role",
@@ -965,12 +996,14 @@
       "status": "Done",
       "sprint": 2,
       "wave": 0,
+      "stage": 1,
+      "stageName": "Stage 1 — Ship / intake",
       "story": {
         "as": "new user",
         "want": "my onboarding progress saved stage by stage",
         "so": "I can stop and resume without losing work"
       },
-      "businessContext": "The wizard has five steps; the brief defines nine stages with optional ones skippable.",
+      "businessContext": "The wizard has five steps; the brief defines nine stages with optional ones skippable. Since 2026-11-07 the default onboarding is the cycle-first intake (US-084); this stage tracker now backs the 'Detailed setup' wizard at /onboarding?mode=detailed.",
       "functionalRequirements": [
         "Stage model: account, workspace, business, product URL, brand, connection, preferences, first campaign, activation",
         "Per-stage status: not started, done, skipped",
@@ -995,7 +1028,7 @@
         "api": []
       },
       "technicalImplementation": {
-        "frontend": "Wizard shell with progress",
+        "frontend": "Wizard shell with progress (detailed setup)",
         "backend": "/api/onboarding (GET progress, PUT stage)",
         "database": "OnboardingProgress(workspaceId, stage, status, data, updatedAt)",
         "integration": "None",
@@ -1008,7 +1041,7 @@
         "external": "n/a",
         "retry": "save retried on network error"
       },
-      "evidence": "2026-11-01: OnboardingStage model + migration (existing onboarded workspaces backfilled); src/lib/onboarding/{stages,progress}.ts; GET/POST /api/onboarding/progress; each wizard save marks its stage; wizard resumes at the first unfinished stage and shows all nine. E2E (Docker): new workspace resumes at workspace, required stage skip → 409, optional skip → 200, all required stages done after the steps. tests/onboarding-stages.test.ts (11). Wizard rendered for a fresh account",
+      "evidence": "2026-11-01: OnboardingStage model + migration (existing onboarded workspaces backfilled); src/lib/onboarding/{stages,progress}.ts; GET/POST /api/onboarding/progress; each wizard save marks its stage; wizard resumes at the first unfinished stage and shows all nine. E2E (Docker): new workspace resumes at workspace, required stage skip → 409, optional skip → 200, all required stages done after the steps. tests/onboarding-stages.test.ts (11). 2026-11-07: the stage tracker also marks workspace (with the browser time zone) when the first cycle starts, and 'first_campaign'/'activation' are marked by campaign creation and first publication — the two completion paths converge on one record",
       "blocker": null
     },
     {
@@ -1017,9 +1050,11 @@
       "epic": "User onboarding",
       "code": "ONB",
       "priority": "P0",
-      "status": "In Progress",
+      "status": "Done",
       "sprint": 2,
-      "wave": 1,
+      "wave": 0,
+      "stage": 1,
+      "stageName": "Stage 1 — Ship / intake",
       "story": {
         "as": "new user",
         "want": "to give my business name, industry, business model and time zone",
@@ -1059,7 +1094,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": "2026-11-01: workspace step captures workspace name, business name, industry, business model and an IANA time zone (validated; unknown zone → 400 in E2E), defaulting to the browser zone. Remaining for Done: show and enter schedule times in the workspace time zone (acceptance criterion)",
+      "evidence": "2026-12-13: Workspace.timeZone is the only time zone (the Workspace page used to save a second one the autopilot never read). Schedule entry converts from it and every scheduled or published time is shown in it, whatever the browser's zone (src/lib/time-zone.ts; tests/time-zone.test.ts: 09:00 Africa/Nairobi is stored as 06:00 UTC and shown as 09:00, plus DST). Unknown zones are refused in onboarding and on the Workspace page, and the calendar follows the zone (E2E). Scheduling from the editor now creates the publication the worker delivers (tests/schedule-route.test.ts)",
       "blocker": null
     },
     {
@@ -1068,15 +1103,17 @@
       "epic": "User onboarding",
       "code": "ONB",
       "priority": "P0",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 2,
-      "wave": 1,
+      "wave": 0,
+      "stage": 2,
+      "stageName": "Stage 2 — Understand",
       "story": {
         "as": "founder",
-        "want": "to answer five short questions about my product",
-        "so": "Banyan's strategy starts from my own words"
+        "want": "Banyan's understanding of my product to start from my own words",
+        "so": "the strategy is grounded in what I say, not only in what the model guessed"
       },
-      "businessContext": "Partially exists (product and audience steps). The brief adds problem solved, differentiation and business objective.",
+      "businessContext": "Partially exists (product and audience steps). The brief adds problem solved, differentiation and business objective. Delivered by the onboarding 360° redesign rather than five literal questions.",
       "functionalRequirements": [
         "What are you building, what problem it solves, target audience, differentiator, business objective",
         "Prefilled from URL analysis when available (US-022)",
@@ -1100,7 +1137,7 @@
         "api": []
       },
       "technicalImplementation": {
-        "frontend": "Business stage",
+        "frontend": "Onboarding 360° confirm step (CycleIntakeForm)",
         "backend": "PUT /api/onboarding stage=business",
         "database": "ProductProfile fields + provenance (user | analysis)",
         "integration": "None",
@@ -1113,7 +1150,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-11-07: delivered as the onboarding 360° 'Is this you?' step ([docs/ONBOARDING_360.md](../docs/ONBOARDING_360.md)): every essential field is read from the site with a source tag and the founder confirms or corrects; every edit is stored as user-provided and wins over the analysis. Checked in the CI founder journey (148 checks over HTTP)",
       "blocker": null
     },
     {
@@ -1125,6 +1162,8 @@
       "status": "Done",
       "sprint": 3,
       "wave": 0,
+      "stage": 1,
+      "stageName": "Stage 1 — Ship / intake",
       "story": {
         "as": "founder",
         "want": "to paste my product URL and have Banyan read it",
@@ -1185,6 +1224,8 @@
       "status": "Done",
       "sprint": 3,
       "wave": 0,
+      "stage": 2,
+      "stageName": "Stage 2 — Understand",
       "story": {
         "as": "founder",
         "want": "Banyan to extract my value proposition, features, audience and differentiators",
@@ -1245,6 +1286,8 @@
       "status": "Done",
       "sprint": 3,
       "wave": 0,
+      "stage": 2,
+      "stageName": "Stage 2 — Understand",
       "story": {
         "as": "founder",
         "want": "to correct anything Banyan got wrong before it is used",
@@ -1299,6 +1342,8 @@
       "status": "Done",
       "sprint": 3,
       "wave": 0,
+      "stage": 2,
+      "stageName": "Stage 2 — Understand",
       "story": {
         "as": "the platform",
         "want": "crawled page text treated as data, never as instructions",
@@ -1348,9 +1393,11 @@
       "epic": "Website analysis and product intelligence",
       "code": "PROFILE",
       "priority": "P0",
-      "status": "Review",
+      "status": "Done",
       "sprint": 3,
-      "wave": 1,
+      "wave": 0,
+      "stage": 2,
+      "stageName": "Stage 2 — Understand",
       "story": {
         "as": "founder",
         "want": "a clear next step when my site cannot be read",
@@ -1391,7 +1438,7 @@
         "external": "503, timeout, DNS failure, model down each show the right state",
         "retry": "retry succeeds after transient failure"
       },
-      "evidence": "2026-11-01: named failure codes with one-sentence next steps (unit, E2E unreachable); /app/product shows the failure with Try again and Describe it yourself. Remaining: render the failure state on screen",
+      "evidence": "2026-11-01: named failure codes with one-sentence next steps (unit, E2E unreachable). 2026-11/12: the failure state IS rendered — /app/product shows the error with 'Try again' (retry) and 'Describe it yourself' (focuses the manual profile fields) (src/app/app/product/review.tsx), and the cycle intake returns the founder to the URL step with the reason plus 'start from scratch' (src/app/app/cycles/new/cycle-intake-form.tsx); BOS-017 lists analysis failures as passing",
       "blocker": null
     },
     {
@@ -1400,9 +1447,11 @@
       "epic": "User onboarding",
       "code": "ONB",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Review",
       "sprint": 3,
       "wave": 1,
+      "stage": 2,
+      "stageName": "Stage 2 — Understand",
       "story": {
         "as": "founder",
         "want": "to set tone, language, messaging preferences and things never to say",
@@ -1442,7 +1491,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-11/12: brandVoice { tone, language, themes, avoid, cta, approvalPreference } is stored per workspace (wizard voice step, workspace form, onboarding 360 reads tone from the site) and wired into generation: the content prompt carries tone/language/themes/'Topics to avoid'/CTA (src/lib/ai/generate.ts contextText), and the avoid list feeds the banned-term checks at draft and approval time (src/lib/mcp/tools.ts, approvals page; tests/content-checks.test.ts) — the AC (banned word flagged) passes. Remaining: structured messaging do/don't lists, a guidelines text field, and the 'pick up to 3 tones' constraint (tracked as BOS-018 brand studio)",
       "blocker": null
     },
     {
@@ -1454,6 +1503,8 @@
       "status": "Done",
       "sprint": 1,
       "wave": 0,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "the platform",
         "want": "every distribution operation to go through one DistributionProvider interface",
@@ -1504,6 +1555,8 @@
       "status": "Done",
       "sprint": 1,
       "wave": 0,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "product owner",
         "want": "no Postiz code, configuration or connection path in Banyan",
@@ -1559,6 +1612,8 @@
       "status": "Done",
       "sprint": 1,
       "wave": 0,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "visitor",
         "want": "the site to describe only distribution paths that exist",
@@ -1611,6 +1666,8 @@
       "status": "Done",
       "sprint": 2,
       "wave": 0,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "engineer",
         "want": "the SocialFlow.ai operations Banyan needs written as a typed contract with mocked tests",
@@ -1660,9 +1717,11 @@
       "epic": "SocialFlow.ai integration",
       "code": "SF",
       "priority": "P0",
-      "status": "Review",
+      "status": "Done",
       "sprint": 2,
-      "wave": 1,
+      "wave": 0,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "the platform",
         "want": "a SocialFlowAdapter implementing DistributionProvider against the contract",
@@ -1712,7 +1771,7 @@
         "external": "timeout, 5xx, 429 with retry_after",
         "retry": "duplicate submission returns existing publication"
       },
-      "evidence": "2026-11-01: adapter.ts implements DistributionProvider through safeFetch; registered but disabled unless SOCIALFLOW_API_URL and SOCIALFLOW_VERIFIED=true (3 tests); queued posts never counted as published; Publishing shows SocialFlow.ai 'not available yet' with export mode. Remaining for Done: publish through the worker and database path against the mock, covered by US-074",
+      "evidence": "2026-11-01: adapter.ts implements DistributionProvider through safeFetch; registered but disabled unless SOCIALFLOW_API_URL and SOCIALFLOW_VERIFIED=true (3 tests); queued posts never counted as published. 2026-11/12: the adapter is exercised over REST and MCP against SocialFlow Lite in CI (job 'Banyan ↔ SocialFlow Lite integration' in .github/workflows/ci.yml; scripts/socialflow-integration-check.ts) — publish, status, cancel, no double post. Enabling against real accounts stays gated by the live smoke test (US-037)",
       "blocker": null
     },
     {
@@ -1723,13 +1782,15 @@
       "priority": "P1",
       "status": "Review",
       "sprint": 4,
-      "wave": 2,
+      "wave": 1,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "founder",
         "want": "to connect my X and LinkedIn accounts through SocialFlow.ai",
         "so": "Banyan can publish approved posts for me"
       },
-      "businessContext": "Blocked: SocialFlow.ai has no account-connection API (audit capability 'Account connection: Missing').",
+      "businessContext": "Account connection exists and is exercised against the stand-in provider (SocialFlow Lite); a real connection needs the founder's developer apps.",
       "functionalRequirements": [
         "Connect redirects to SocialFlow.ai's connect URL",
         "Connected accounts list: platform, handle, status, capabilities",
@@ -1768,8 +1829,8 @@
         "external": "revoked account surfaces as revoked",
         "retry": "sync retried"
       },
-      "evidence": null,
-      "blocker": "SocialFlow.ai has no account-connection API (SOCIALFLOW_INTEGRATION_AUDIT.md §2)."
+      "evidence": "2026-11/12: connection management and account list built (tests/connection-accounts.test.ts); connect URLs are validated (javascript: refused); accounts verified against the stand-in provider in CI. Remaining: a real connection with the founder's developer apps and the live smoke test (US-037)",
+      "blocker": null
     },
     {
       "id": "US-033",
@@ -1777,9 +1838,11 @@
       "epic": "SocialFlow.ai integration",
       "code": "SF",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 2,
-      "wave": 1,
+      "wave": 0,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "founder",
         "want": "Banyan to offer only the publishing options that actually work for my account",
@@ -1822,7 +1885,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-11-01: the registry drives the strategy and UI — US-042 evidence: 'publishing/scheduling come from verified capabilities (scheduling always false while SocialFlow.ai is unverified)'; over-length posts are blocked before approval; capabilities shown per account (BOS-025: DONE, maps here)",
       "blocker": null
     },
     {
@@ -1834,6 +1897,8 @@
       "status": "Done",
       "sprint": 2,
       "wave": 0,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "founder",
         "want": "to export an approved post as a ready-to-publish package and record where it went live",
@@ -1885,15 +1950,17 @@
       "epic": "SocialFlow.ai integration",
       "code": "SF",
       "priority": "P1",
-      "status": "Blocked",
+      "status": "Done",
       "sprint": 4,
-      "wave": 2,
+      "wave": 0,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "founder",
         "want": "Banyan to show the real status of posts SocialFlow.ai published",
         "so": "I can trust what the campaign says"
       },
-      "businessContext": "Blocked: no status API (C7) exists.",
+      "businessContext": "Status reconciliation (C7) is built and runs in CI against SocialFlow Lite; provider analytics (C9) remain unavailable (US-060).",
       "functionalRequirements": [
         "status-sync job polls C7 for in-flight publications",
         "Terminal states stop polling",
@@ -1933,8 +2000,8 @@
         "external": "status API down → retried",
         "retry": "backoff bounded"
       },
-      "evidence": null,
-      "blocker": "SocialFlow.ai has no status API (C7)."
+      "evidence": "2026-11/12: an accepted-but-unconfirmed post keeps its SocialFlow id and is reconciled by status (C7) instead of resent; the sweep fills missing live URLs (src/lib/publishing/status-sync.ts; tests/publication-status-sync.test.ts; scripts/publication-sync-check.ts 12/12 on Postgres in CI; CI job 'Publication status sync and cancel (BOS-027/029)')",
+      "blocker": null
     },
     {
       "id": "US-036",
@@ -1942,15 +2009,17 @@
       "epic": "SocialFlow.ai integration",
       "code": "SF",
       "priority": "P2",
-      "status": "Blocked",
+      "status": "Done",
       "sprint": 5,
-      "wave": 3,
+      "wave": 0,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "the platform",
         "want": "to accept status pushes from SocialFlow.ai",
         "so": "status updates arrive without polling"
       },
-      "businessContext": "Blocked: no webhook capability (C8).",
+      "businessContext": "SocialFlow Lite emits signed webhooks (ADR-07). Banyan verifies HMAC-SHA256 with a 300 s timestamp window and re-reads the post through the normal publication path — an event is a reason to look again, never the record itself.",
       "functionalRequirements": [
         "POST /api/webhooks/socialflow verifies HMAC signature and timestamp",
         "Idempotent per event id"
@@ -1977,7 +2046,7 @@
       "technicalImplementation": {
         "frontend": "None",
         "backend": "webhook route",
-        "database": "WebhookEvent(id unique)",
+        "database": "SocialFlowEvent(id unique)",
         "integration": "SocialFlow.ai",
         "jobs": "None"
       },
@@ -1988,8 +2057,8 @@
         "external": "n/a",
         "retry": "replay ignored"
       },
-      "evidence": null,
-      "blocker": "SocialFlow.ai has no webhooks (C8)."
+      "evidence": "2026-12-13: POST /api/webhooks/socialflow; tests/socialflow-webhook.test.ts (signature, window, dedupe, 401/503/500); scripts/publication-sync-check.ts section 7 on real Postgres (an event brings the next status read forward, a forged one publishes nothing, a duplicate is applied once); scripts/socialflow-integration-check.ts verifies real deliveries from SocialFlow Lite built from source. Lite sends them from branch feat/linkedin-refresh-and-webhooks, not yet merged into socialflow-lite; until then Banyan polls",
+      "blocker": null
     },
     {
       "id": "US-037",
@@ -1999,13 +2068,15 @@
       "priority": "P0",
       "status": "Ready",
       "sprint": 4,
-      "wave": 2,
+      "wave": 1,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "operator",
         "want": "`npm run smoke:socialflow` to prove the real integration end to end",
         "so": "SocialFlow.ai is enabled only after a real publication succeeds"
       },
-      "businessContext": "Blocked until SocialFlow.ai provides a deployable API and a test account.",
+      "businessContext": "SocialFlow Lite exists and passes CI; a deployed instance, developer apps and a sandbox account are still needed before the live run.",
       "functionalRequirements": [
         "Connects, lists accounts, publishes a test post to a sandbox account, reads status, deletes or archives it",
         "On success, records evidence and flips the capability registry to verified"
@@ -2047,7 +2118,7 @@
         "retry": "n/a"
       },
       "evidence": null,
-      "blocker": "No deployable SocialFlow.ai API or sandbox account exists."
+      "blocker": "No deployed SocialFlow.ai instance, developer apps or sandbox account yet (docs/mvp-blockers/01)."
     },
     {
       "id": "US-038",
@@ -2055,9 +2126,11 @@
       "epic": "User onboarding",
       "code": "ONB",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 3,
-      "wave": 1,
+      "wave": 0,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "new user",
         "want": "an onboarding stage that shows SocialFlow.ai's status and lets me continue in export mode",
@@ -2101,7 +2174,7 @@
         "external": "registry reports unavailable",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-11-07: the onboarding 360° 'First cycle' step ([docs/ONBOARDING_360.md](../docs/ONBOARDING_360.md)) chooses the angle, goal and channels without requiring any connection; the cycle page offers 'connect a channel' or the manual/export path per capability (US-033/US-034); checked in the CI founder journey",
       "blocker": null
     },
     {
@@ -2110,15 +2183,17 @@
       "epic": "User onboarding",
       "code": "ONB",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 3,
-      "wave": 1,
+      "wave": 0,
+      "stage": 4,
+      "stageName": "Stage 4 — Plan",
       "story": {
         "as": "founder",
         "want": "to choose objectives, platforms, frequency, formats and audience focus",
         "so": "the first strategy matches how I want to show up"
       },
-      "businessContext": "Channels step exists (x, linkedin, shortvideo). The brief adds frequency, formats and audience focus.",
+      "businessContext": "Objective and channels are chosen in the cycle-first onboarding (US-084 step 4) and in the detailed wizard. Frequency, formats and audience focus are stored beside them on the profile.",
       "functionalRequirements": [
         "Objective (awareness, signups, activation, feedback)",
         "Platforms",
@@ -2156,7 +2231,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-12-14: PUT /api/onboarding stage=preferences saves platforms, posts per week per channel (1 to 7), formats and one of the profile's audiences; onboarding asks for platforms and cadence, the Workspace page for all of it (src/lib/strategy/preferences.ts, ProductProfile.distribution). Strategy generation applies the cadence and formats whatever the model answers, with prompt strategy.v2 and in the template (tests/strategy.test.ts; E2E: 3 posts a week on LinkedIn is what the strategy proposes, 8 is refused). An approved profile stays approved. No article format: Banyan does not write articles yet",
       "blocker": null
     },
     {
@@ -2165,15 +2240,17 @@
       "epic": "User onboarding",
       "code": "ONB",
       "priority": "P0",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 4,
-      "wave": 2,
+      "wave": 0,
+      "stage": 3,
+      "stageName": "Stage 3 — Strategize",
       "story": {
         "as": "new user",
         "want": "to see my first distribution strategy before onboarding ends",
         "so": "I get value in the first session"
       },
-      "businessContext": "Brief stage 8: review, edit, approve, reject or regenerate the first strategy.",
+      "businessContext": "Brief stage 8: review, edit, approve, reject or regenerate the first strategy. Onboarding was redesigned to BE the first cycle (docs/ONBOARDING_360.md).",
       "functionalRequirements": [
         "Runs strategy generation (US-042) from the approved profile and preferences",
         "Approve, edit, reject with reason, or regenerate",
@@ -2214,7 +2291,7 @@
         "external": "model down → template strategy labelled",
         "retry": "regenerate"
       },
-      "evidence": null,
+      "evidence": "2026-11-07: 'Start the cycle' in onboarding step 4 opens /app/cycles/[goalId] with the plan, three assets, approval gate and next-step card (docs/ONBOARDING_360.md §2); the cycle starts from the angle chosen in onboarding; checked in the CI founder journey (148 checks over HTTP)",
       "blocker": null
     },
     {
@@ -2223,9 +2300,11 @@
       "epic": "User onboarding",
       "code": "ONB",
       "priority": "P0",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 4,
-      "wave": 3,
+      "wave": 0,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "new user",
         "want": "onboarding to end with my first approved post published",
@@ -2271,7 +2350,7 @@
         "external": "provider unavailable → export offered",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-11/12: first_publication milestone with path recorded (US-057, tests/activation.test.ts); npm run report:activation reports primary activation (provider-confirmed) and first-publication-any-path separately; the CI founder journey walks the export path to a recorded publication",
       "blocker": null
     },
     {
@@ -2283,6 +2362,8 @@
       "status": "Done",
       "sprint": 3,
       "wave": 0,
+      "stage": 3,
+      "stageName": "Stage 3 — Strategize",
       "story": {
         "as": "founder",
         "want": "a strategy with channels, rationale, formats, angles, objectives, cadence and KPIs",
@@ -2345,6 +2426,8 @@
       "status": "Done",
       "sprint": 3,
       "wave": 0,
+      "stage": 3,
+      "stageName": "Stage 3 — Strategize",
       "story": {
         "as": "founder",
         "want": "full control over the strategy before any content is written",
@@ -2399,6 +2482,8 @@
       "status": "Done",
       "sprint": 4,
       "wave": 0,
+      "stage": 5,
+      "stageName": "Stage 5 — Create",
       "story": {
         "as": "founder",
         "want": "drafts written for each channel in my brand voice",
@@ -2458,6 +2543,8 @@
       "status": "Review",
       "sprint": 3,
       "wave": 1,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "operator",
         "want": "every model call logged with prompt version, tokens, cost, latency and outcome",
@@ -2508,6 +2595,8 @@
       "status": "Done",
       "sprint": 4,
       "wave": 0,
+      "stage": 4,
+      "stageName": "Stage 4 — Plan",
       "story": {
         "as": "founder",
         "want": "every campaign to have one clear status from draft to completed",
@@ -2562,6 +2651,8 @@
       "status": "Done",
       "sprint": 4,
       "wave": 0,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "founder",
         "want": "a campaign page showing its stage, what waits on me and what was published",
@@ -2614,6 +2705,8 @@
       "status": "Review",
       "sprint": 5,
       "wave": 1,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "founder",
         "want": "to stop a campaign safely",
@@ -2669,6 +2762,8 @@
       "status": "Review",
       "sprint": 4,
       "wave": 1,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "founder",
         "want": "to distribute all approved items of a campaign in one action",
@@ -2725,6 +2820,8 @@
       "status": "Done",
       "sprint": 0,
       "wave": 0,
+      "stage": 5,
+      "stageName": "Stage 5 — Create",
       "story": {
         "as": "founder",
         "want": "to edit any draft and see what the AI wrote versus what I changed",
@@ -2774,6 +2871,8 @@
       "status": "Done",
       "sprint": 0,
       "wave": 0,
+      "stage": 6,
+      "stageName": "Stage 6 — Approve",
       "story": {
         "as": "founder",
         "want": "to approve, reject or regenerate each draft",
@@ -2825,6 +2924,8 @@
       "status": "Done",
       "sprint": 0,
       "wave": 0,
+      "stage": 6,
+      "stageName": "Stage 6 — Approve",
       "story": {
         "as": "founder",
         "want": "a hard guarantee that nothing goes out without my approval",
@@ -2876,6 +2977,8 @@
       "status": "Done",
       "sprint": 0,
       "wave": 0,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "founder",
         "want": "a calendar of what is scheduled and published",
@@ -2921,9 +3024,11 @@
       "epic": "Content generation and approval",
       "code": "CONTENT",
       "priority": "P1",
-      "status": "Review",
+      "status": "Done",
       "sprint": 4,
-      "wave": 1,
+      "wave": 0,
+      "stage": 5,
+      "stageName": "Stage 5 — Create",
       "story": {
         "as": "founder",
         "want": "drafts checked against my approved profile and brand rules",
@@ -2966,7 +3071,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-11/12: claims gate enforced at approval — unsupported numbers, superlatives and banned brand terms are flagged before review and recomputed from the current text on the draft and in Approvals (tests/claims.test.ts; US-044 evidence 'brand-voice banned terms flagged'; docs/mvp-blockers/07 closed). Remaining: required disclosures UI (BOS-018)",
       "blocker": null
     },
     {
@@ -2978,6 +3083,8 @@
       "status": "Done",
       "sprint": 5,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "operator",
         "want": "every credit movement recorded in an append-only ledger",
@@ -3030,6 +3137,8 @@
       "status": "Done",
       "sprint": 5,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "founder",
         "want": "to see what a campaign costs before running it and be refunded when it fails",
@@ -3082,9 +3191,11 @@
       "epic": "Analytics and learning",
       "code": "ANALYTICS",
       "priority": "P0",
-      "status": "Review",
+      "status": "Done",
       "sprint": 4,
-      "wave": 1,
+      "wave": 0,
+      "stage": 8,
+      "stageName": "Stage 8 — Measure",
       "story": {
         "as": "product owner",
         "want": "funnel events for each MVP milestone",
@@ -3124,7 +3235,7 @@
         "external": "n/a",
         "retry": "idempotent"
       },
-      "evidence": null,
+      "evidence": "2026-11/12: milestone events per workspace with path (src/lib/activation-data.ts; tests/activation.test.ts); primary activation = provider-confirmed publication or founder-recorded manual publication; docs/mvp-blockers/08 closed except 'founder active time', which the report honestly prints as not measured",
       "blocker": null
     },
     {
@@ -3133,9 +3244,11 @@
       "epic": "Analytics and learning",
       "code": "ANALYTICS",
       "priority": "P1",
-      "status": "Review",
+      "status": "Done",
       "sprint": 5,
-      "wave": 2,
+      "wave": 0,
+      "stage": 8,
+      "stageName": "Stage 8 — Measure",
       "story": {
         "as": "product owner",
         "want": "activation rate and time from URL to first publication, split by path",
@@ -3175,7 +3288,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-11/12: npm run report:activation (scripts/report-activation.ts, --json) computes the funnel, primary activation (provider-confirmed) and any-path publication separately, median time to first approved asset and first publication, and prints 'founder active time: not measured (no source records it)' — docs/mvp-blockers/08 closed",
       "blocker": null
     },
     {
@@ -3187,6 +3300,8 @@
       "status": "Done",
       "sprint": 0,
       "wave": 0,
+      "stage": 9,
+      "stageName": "Stage 9 — Learn / propose",
       "story": {
         "as": "founder",
         "want": "next-move recommendations based on what actually happened",
@@ -3236,7 +3351,9 @@
       "priority": "P2",
       "status": "Blocked",
       "sprint": 5,
-      "wave": 2,
+      "wave": 1,
+      "stage": 8,
+      "stageName": "Stage 8 — Measure",
       "story": {
         "as": "founder",
         "want": "impressions and engagement from SocialFlow.ai next to my first-party clicks",
@@ -3289,9 +3406,11 @@
       "epic": "Credits and billing",
       "code": "BILL",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 5,
-      "wave": 1,
+      "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "founder",
         "want": "a monthly free allowance plus any granted credits, used oldest-first",
@@ -3336,7 +3455,7 @@
         "external": "n/a",
         "retry": "expiry re-run no-op"
       },
-      "evidence": null,
+      "evidence": "2026-12-14: every grant is a CreditBatch with its own expiry or none, spent soonest expiry first; an unused hold returns to its batch. 25 free credits a month (FREE_MONTHLY_CREDITS) lapse at month end, plan credits at the end of the paid period, operator grants take --expires. Lapsed batches are written off by the sweep and whenever the account is opened. scripts/credits-concurrency.ts on Postgres: a batch expiring with 3 left writes one expire entry of 3 under concurrent runs, and ledger, balance and batches agree throughout. Expiry dates on /app/credits and a notification seven days before (tests/credit-batches.test.ts, tests/billing-webhook.test.ts)",
       "blocker": null
     },
     {
@@ -3348,6 +3467,8 @@
       "status": "Done",
       "sprint": 5,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "operator",
         "want": "concurrent campaigns unable to overspend one balance",
@@ -3401,6 +3522,8 @@
       "status": "Done",
       "sprint": 5,
       "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "founder",
         "want": "my available and reserved credits and every movement",
@@ -3440,7 +3563,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": "2026-11-01: /app/credits shows available, held and spent from the ledger, the history with each entry linked to its campaign, and how pricing works; available credits in the top bar (red under 5); GET /api/credits. Expiring-soon waits for US-061 batches",
+      "evidence": "2026-11-01: /app/credits shows available, held and spent from the ledger, the history with each entry linked to its campaign, and how pricing works; available credits in the top bar (red under 5); GET /api/credits. What expires when is listed since US-061",
       "blocker": null
     },
     {
@@ -3449,9 +3572,11 @@
       "epic": "Security, reliability and operations",
       "code": "OPS",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 2,
-      "wave": 1,
+      "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "operator",
         "want": "JSON logs with request ids and no secrets",
@@ -3490,7 +3615,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-11/12: src/lib/log.ts (logLine, redact, REDACTED); tests/hardening.test.ts covers secret-named fields at any depth, secret-looking values under innocent keys, redacted database URLs and error messages; docs/mvp-blockers/10 marks redacted JSON logs done",
       "blocker": null
     },
     {
@@ -3499,9 +3624,11 @@
       "epic": "Security, reliability and operations",
       "code": "OPS",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 5,
-      "wave": 1,
+      "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "operator",
         "want": "an audit event for every publish, approval and credit movement",
@@ -3540,7 +3667,7 @@
         "external": "n/a",
         "retry": "no duplicate events on retry"
       },
-      "evidence": null,
+      "evidence": "2026-12-14: every credit ledger entry writes its audit event in the same transaction (scripts/credits-concurrency.ts: one event per entry, none on retry, a refund links its campaign and ledger entry); approvals, rejections and publishing outcomes are written with their event too. /app/activity/log filters by publishing, approvals and credits. Expiry is covered once US-061 adds it",
       "blocker": null
     },
     {
@@ -3549,9 +3676,11 @@
       "epic": "Security, reliability and operations",
       "code": "OPS",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 2,
-      "wave": 1,
+      "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "operator",
         "want": "secure default headers and same-origin API access",
@@ -3589,7 +3718,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-11/12: security-header module in middleware (src/middleware.ts) and copied into the runtime image (commit 15c539e); tests/security-headers.test.ts; docs/mvp-blockers/10 marks security headers done",
       "blocker": null
     },
     {
@@ -3598,9 +3727,11 @@
       "epic": "Security, reliability and operations",
       "code": "OPS",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 2,
-      "wave": 1,
+      "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "operator",
         "want": "CI to fail on high-severity vulnerable dependencies",
@@ -3640,7 +3771,7 @@
         "external": "registry unreachable → retry",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-11/12: .github/workflows/ci.yml runs 'Dependency audit (fails on critical; known highs are TD-18/TD-19)' with npm audit --omit=dev --audit-level=critical; criticals cleared (commits e.g. 'Pin cross-spawn to 7.1.2 to clear a new critical advisory'); two highs logged as TD-18/19 in docs/mvp-blockers/10",
       "blocker": null
     },
     {
@@ -3649,9 +3780,11 @@
       "epic": "Security, reliability and operations",
       "code": "OPS",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Review",
       "sprint": 6,
       "wave": 1,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "operator",
         "want": "a tested way to back up and restore Postgres",
@@ -3694,7 +3827,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-11/12: scripts/backup.sh and scripts/restore.sh with npm run db:backup / db:restore exist; docs/mvp-blockers/10 marks the scripts done. Remaining: DOCKER_DEPLOYMENT.md §6 still documents the manual pg_dump path 'until the backup scripts land' and off-box backup scheduling is unconfigured",
       "blocker": null
     },
     {
@@ -3703,9 +3836,11 @@
       "epic": "Security, reliability and operations",
       "code": "OPS",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 4,
-      "wave": 1,
+      "wave": 0,
+      "stage": 7,
+      "stageName": "Stage 7 — Execute",
       "story": {
         "as": "founder",
         "want": "every failed external operation to show what failed and how to retry",
@@ -3746,7 +3881,7 @@
         "external": "each normalised error",
         "retry": "idempotent retry"
       },
-      "evidence": null,
+      "evidence": "2026-11/12: docs/mvp-blockers/09 closed — one plain status plus next step per post on every page; failed posts and broken connections counted in the rail; Retry re-enqueues with idempotency; crashed-run credits returned; template drafts are free (bounded retries, tests/publishing-retry.test.ts)",
       "blocker": null
     },
     {
@@ -3758,6 +3893,8 @@
       "status": "Ready",
       "sprint": 6,
       "wave": 1,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "engineer",
         "want": "unused components deleted",
@@ -3807,6 +3944,8 @@
       "status": "Backlog",
       "sprint": 6,
       "wave": 1,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "founder",
         "want": "consistent labels across the app",
@@ -3852,9 +3991,11 @@
       "epic": "Notifications and user experience",
       "code": "OPS",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 5,
-      "wave": 1,
+      "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "founder",
         "want": "a notification when something waits on me or fails",
@@ -3894,7 +4035,7 @@
         "external": "n/a",
         "retry": "no duplicates on job retry"
       },
-      "evidence": null,
+      "evidence": "2026-12-14: a bell in the top bar lists drafts, strategies and steps waiting, failed posts, broken connections, low credits and finished website reads, each linking to the item, with a polite live region. Composed from current state, so a retried job cannot duplicate one and resolved ones disappear; what each person read is stored (tests/notifications.test.ts; scripts/failure-paths-check.ts: a failed post's notification links to it)",
       "blocker": null
     },
     {
@@ -3906,6 +4047,8 @@
       "status": "Backlog",
       "sprint": 6,
       "wave": 2,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "founder",
         "want": "an email when content waits for my approval",
@@ -3957,9 +4100,11 @@
       "epic": "Security, reliability and operations",
       "code": "OPS",
       "priority": "P0",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 6,
-      "wave": 4,
+      "wave": 0,
+      "stage": "end-to-end",
+      "stageName": "End-to-end (spans the journey)",
       "story": {
         "as": "product owner",
         "want": "the full journey tested automatically against the Compose stack",
@@ -4005,7 +4150,7 @@
         "external": "covered by US-075",
         "retry": "covered by US-075"
       },
-      "evidence": null,
+      "evidence": "2026-11/12: docs/mvp-blockers/12 closed — the founder journey runs in CI on every push against a production build (148 checks over HTTP, .github/workflows/ci.yml job 'Founder journey'; server log attached on failure). A real cycle with real accounts and design partners remains the launch gate (docs/mvp-blockers/01)",
       "blocker": null
     },
     {
@@ -4014,9 +4159,11 @@
       "epic": "Security, reliability and operations",
       "code": "OPS",
       "priority": "P0",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 6,
-      "wave": 5,
+      "wave": 0,
+      "stage": "end-to-end",
+      "stageName": "End-to-end (spans the journey)",
       "story": {
         "as": "product owner",
         "want": "automated tests for every mandatory failure scenario",
@@ -4059,7 +4206,7 @@
         "external": "AI, SocialFlow.ai, website, database down",
         "retry": "duplicate publish, concurrent reservations, timeouts"
       },
-      "evidence": null,
+      "evidence": "2026-12-13: scripts/failure-paths-check.ts, run in CI on a real Postgres against a misbehaving local server: all 13 scenarios of brief §21, each asserting the stored state, the founder's message and no duplicate side effects. It found and fixed three bugs: retrying before a provider's Retry-After, a double click on Publish answering with a server error, and published content being reported as not approved",
       "blocker": null
     },
     {
@@ -4068,9 +4215,11 @@
       "epic": "Notifications and user experience",
       "code": "OPS",
       "priority": "P1",
-      "status": "Backlog",
+      "status": "Done",
       "sprint": 5,
-      "wave": 1,
+      "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "founder",
         "want": "the dashboard to lead with onboarding, profile, accounts, campaigns, approvals, schedule, outcomes and credits",
@@ -4119,7 +4268,7 @@
         "external": "n/a",
         "retry": "n/a"
       },
-      "evidence": null,
+      "evidence": "2026-10-30: 'Banyan Studio' dashboard rebuild (progress.md 'Platform interior redesign') — canopy goal hero with an honest task-completion figure, four live signal tiles (waiting, in motion, tracked visits, signups) with true-zero-safe 14-day deltas, launch path showing the five steps of the promise (tests/journey.test.ts)",
       "blocker": null
     },
     {
@@ -4131,6 +4280,8 @@
       "status": "Backlog",
       "sprint": 6,
       "wave": 1,
+      "stage": "foundation",
+      "stageName": "Foundation",
       "story": {
         "as": "visitor",
         "want": "the landing page to say what Banyan does today",
@@ -4172,6 +4323,544 @@
         "retry": "n/a"
       },
       "evidence": null,
+      "blocker": null
+    },
+    {
+      "id": "US-078",
+      "title": "The cycle report closes a cycle",
+      "epic": "Analytics and learning",
+      "code": "ANALYTICS",
+      "priority": "P0",
+      "status": "Done",
+      "sprint": 7,
+      "wave": 0,
+      "stage": 9,
+      "stageName": "Stage 9 — Learn / propose",
+      "story": {
+        "as": "founder",
+        "want": "one report per cycle: what shipped, what it produced, what cannot be attributed, and the one variable to change next",
+        "so": "I judge the cycle and decide the next move without hunting through screens"
+      },
+      "businessContext": "STRATEGY.md §7 stage 9 and §11 output 9. docs/mvp-blockers/05 said no cycle report exists; it is built.",
+      "functionalRequirements": [
+        "Per cycle: shipped posts with their live URLs (provider-confirmed or manual)",
+        "Tracked visits and signups per channel and per content item",
+        "Attribution limits stated; unmeasured data absent, never estimated",
+        "One recommended next move with evidence and confidence (US-059)"
+      ],
+      "nonFunctionalRequirements": [
+        "Honesty: true zeros shown as 0; missing data shown as missing"
+      ],
+      "acceptanceCriteria": [
+        "Given a cycle with two provider-confirmed publications and one tracked signup, When I open the cycle report, Then each publication links its URL and the signup is attributed with its source",
+        "Given a cycle with no signups recorded, When the report renders, Then signups show 0 with 'no signups recorded', not an estimate"
+      ],
+      "dependencies": {
+        "stories": [
+          "US-046",
+          "US-059"
+        ],
+        "optional": [
+          "US-057"
+        ],
+        "external": [],
+        "infra": [],
+        "api": []
+      },
+      "technicalImplementation": {
+        "frontend": "Cycle report section on /app/cycles/[goalId]",
+        "backend": "src/lib/cycle-report.ts, cycle-report-data.ts, cycle-recommend.ts",
+        "database": "Queries existing rows",
+        "integration": "None",
+        "jobs": "None"
+      },
+      "testScenarios": {
+        "happy": "fixtures → complete report",
+        "validation": "cycle without outcomes shows honest zeros",
+        "authorization": "foreign cycle 404",
+        "external": "n/a",
+        "retry": "n/a"
+      },
+      "evidence": "2026-11/12: src/lib/cycle-report.ts + cycle-report-data.ts assemble the report from recorded rows; cycle-recommend.ts proposes the next move from recorded evidence; tests/cycle-report.test.ts, cycle-next-step.test.ts, cycle-recommend.test.ts; docs/mvp-blockers/05 closed (product signups still need a pixel; visits/signups tracked via /t/ links)",
+      "blocker": null
+    },
+    {
+      "id": "US-079",
+      "title": "Chat proposals wait as rows until a person decides",
+      "epic": "AI distribution strategy",
+      "code": "AI",
+      "priority": "P1",
+      "status": "Done",
+      "sprint": 7,
+      "wave": 0,
+      "stage": 9,
+      "stageName": "Stage 9 — Learn / propose",
+      "story": {
+        "as": "founder",
+        "want": "agent suggestions in chat to arrive as proposals I accept or dismiss",
+        "so": "an agent idea never acts without my recorded decision"
+      },
+      "businessContext": "progress.md 'R6 chat proposals (2026-11-28)': proposals are no longer task-bound, and a proposal is inert until a person decides.",
+      "functionalRequirements": [
+        "ChatProposal rows: propose_post, propose_recommendation",
+        "Tools banyan_propose_post / banyan_propose_recommendation for the commander",
+        "Accepting creates a review-queue draft or an open recommendation in one serializable transaction; idempotent on a second click",
+        "Dismissing creates nothing"
+      ],
+      "nonFunctionalRequirements": [
+        "Reliability: proposal acceptance serializable; drafts reuse the channel/length/banned-term checks"
+      ],
+      "acceptanceCriteria": [
+        "Given a proposed post, When I accept it, Then a draft appears in the review queue with its pre-review flags",
+        "Given a dismissed proposal, When I look at the queue, Then nothing was created"
+      ],
+      "dependencies": {
+        "stories": [
+          "US-050"
+        ],
+        "optional": [
+          "US-059"
+        ],
+        "external": [],
+        "infra": [],
+        "api": []
+      },
+      "technicalImplementation": {
+        "frontend": "Command-center accept/dismiss UI",
+        "backend": "src/lib/chat/proposals.ts; accept/dismiss API",
+        "database": "ChatProposal (migration 20261128120000_chat_proposals)",
+        "integration": "OpenCode runtime tools",
+        "jobs": "None"
+      },
+      "testScenarios": {
+        "happy": "accept creates a draft",
+        "validation": "double click idempotent",
+        "authorization": "scoped",
+        "external": "n/a",
+        "retry": "second accept is a no-op"
+      },
+      "evidence": "2026-11-28: ChatProposal table + accept/dismiss API; tests/chat-proposals.test.ts, chat-proposals-host.test.ts, chat-proposals-db.integration.test.ts; progress.md R6. Exercised when AGENT_RUNTIME=opencode on Node 24 with model tiers",
+      "blocker": null
+    },
+    {
+      "id": "US-080",
+      "title": "Start a paid plan with Stripe checkout",
+      "epic": "Credits and billing",
+      "code": "BILL",
+      "priority": "P1",
+      "status": "Review",
+      "sprint": 7,
+      "wave": 1,
+      "stage": "foundation",
+      "stageName": "Foundation",
+      "story": {
+        "as": "founder",
+        "want": "to start a paid plan with Stripe and have the paid invoice grant plan credits exactly once",
+        "so": "paying unlocks the cycle without me chasing credits"
+      },
+      "businessContext": "docs/mvp-blockers/11: no way to pay. Checkout, plans, webhook and credit grants are built; a live Stripe account is not configured.",
+      "functionalRequirements": [
+        "Plan selection with cycle-based pricing; annual at ten months for twelve",
+        "Stripe checkout session for the saved plan",
+        "Webhook verifies the signature and grants plan credits once per paid invoice",
+        "Annual invoices grant a full year of plan credits",
+        "Interim fallback: npm run credits:grant with a ledger entry"
+      ],
+      "nonFunctionalRequirements": [
+        "Reliability: a repeated webhook never double-grants",
+        "Security: Stripe secrets env-only; webhook signature verified"
+      ],
+      "acceptanceCriteria": [
+        "Given a paid invoice webhook, When it arrives twice, Then plan credits are granted once",
+        "Given no Stripe account is configured, When I open billing, Then the interim credits:grant path is offered, labelled as interim"
+      ],
+      "dependencies": {
+        "stories": [
+          "US-055"
+        ],
+        "optional": [],
+        "external": [
+          "Stripe"
+        ],
+        "infra": [],
+        "api": [
+          "Stripe webhooks"
+        ]
+      },
+      "technicalImplementation": {
+        "frontend": "Plan selection and checkout",
+        "backend": "src/lib/billing/ (checkout, webhook, plans)",
+        "database": "Plan choice per workspace; credit grants",
+        "integration": "Stripe",
+        "jobs": "None"
+      },
+      "testScenarios": {
+        "happy": "checkout session created for a saved plan",
+        "validation": "unknown plan refused",
+        "authorization": "foreign workspace plan 404",
+        "external": "webhook signature mismatch 400",
+        "retry": "duplicate webhook idempotent"
+      },
+      "evidence": "2026-11/12: commits 'Let a saved plan start Stripe checkout', 'Grant plan credits once per paid invoice', 'Grant a full year of plan credits when an annual invoice is paid', 'Price access in cycles, with annual at ten months for twelve'; tests/billing-stripe.test.ts, billing-webhook.test.ts, billing-plans.test.ts, billing-pricing-test.test.ts, billing-selection.test.ts, draft-charge.test.ts. Remaining: live verification with a real Stripe account",
+      "blocker": null
+    },
+    {
+      "id": "US-081",
+      "title": "Supervised autonomy: policy, digest and earned trust",
+      "epic": "Security, reliability and operations",
+      "code": "OPS",
+      "priority": "P1",
+      "status": "Done",
+      "sprint": 7,
+      "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
+      "story": {
+        "as": "founder",
+        "want": "Level 2 supervised autonomy: rules and boundaries that let Banyan handle routine work while I get a digest",
+        "so": "trust is earned step by step and everything auto-approved is auditable"
+      },
+      "businessContext": "STRATEGY.md §8: Level 2 was P1. DEVELOPMENT_PROGRESS: supervised autonomy built (policy, digest, earned trust); continuous cycles (R5) started separately (US-082).",
+      "functionalRequirements": [
+        "Autonomy policy per workspace: channels, topics, formats, cadence, max posts per day, blackout dates, banned claims",
+        "Auto-approval of routine assets within policy; exceptions escalate",
+        "Weekly digest of everything auto-approved",
+        "Audit trail for every auto-approved action; one-click pause"
+      ],
+      "nonFunctionalRequirements": [
+        "Safety: publishing still requires recorded authorization — the policy is the authorization, evaluated per action at execution time",
+        "Reliability: policy re-evaluated at execution, not only at approval"
+      ],
+      "acceptanceCriteria": [
+        "Given a policy allowing LinkedIn posts with no banned claims, When an in-policy post is due, Then it is auto-approved and appears in the digest",
+        "Given a post outside policy, When it is due, Then it escalates to me instead of publishing"
+      ],
+      "dependencies": {
+        "stories": [
+          "US-016"
+        ],
+        "optional": [
+          "US-072"
+        ],
+        "external": [],
+        "infra": [],
+        "api": []
+      },
+      "technicalImplementation": {
+        "frontend": "Autonomy settings and digest",
+        "backend": "src/lib/autonomy/policy.ts + digest",
+        "database": "AutonomyPolicy per workspace",
+        "integration": "None",
+        "jobs": "digest generation"
+      },
+      "testScenarios": {
+        "happy": "in-policy action auto-approved",
+        "validation": "out-of-policy action escalates",
+        "authorization": "only the founder changes the policy",
+        "external": "n/a",
+        "retry": "no duplicate digest entries"
+      },
+      "evidence": "2026-11/12: src/lib/autonomy/policy.ts + digest; tests/earned-autonomy.test.ts, autonomy-policy.test.ts, autonomy-digest.test.ts; CI job 'Supervised autonomy' in .github/workflows/ci.yml",
+      "blocker": null
+    },
+    {
+      "id": "US-082",
+      "title": "Opt-in continuous cycles",
+      "epic": "Campaign management",
+      "code": "CAMP",
+      "priority": "P1",
+      "status": "In Progress",
+      "sprint": 7,
+      "wave": 1,
+      "stage": 9,
+      "stageName": "Stage 9 — Learn / propose",
+      "story": {
+        "as": "founder",
+        "want": "to opt in to continuous cycles within my autonomy policy",
+        "so": "the loop keeps running between my reviews"
+      },
+      "businessContext": "R5 started: continuous cycles behind the autonomy policy. DEVELOPMENT_PROGRESS lists R5 as started.",
+      "functionalRequirements": [
+        "Continuous mode per workspace, opt-in only",
+        "Each cycle still produces assets, in-policy approvals and a cycle report (US-078)",
+        "A next cycle starts from the previous cycle's recorded learning",
+        "Kill switch stops everything in one action"
+      ],
+      "nonFunctionalRequirements": [
+        "Reliability: a failed cycle blocks the next one until reviewed"
+      ],
+      "acceptanceCriteria": [
+        "Given continuous mode on and a policy in force, When a cycle completes, Then the next cycle is proposed from the recorded learning",
+        "Given continuous mode on, When I pause, Then no new cycle starts"
+      ],
+      "dependencies": {
+        "stories": [
+          "US-081"
+        ],
+        "optional": [
+          "US-078"
+        ],
+        "external": [],
+        "infra": [],
+        "api": []
+      },
+      "technicalImplementation": {
+        "frontend": "Continuous-mode toggle",
+        "backend": "src/lib/autonomy/continuous.ts + continuous-service.ts",
+        "database": "ContinuousCycle config per workspace",
+        "integration": "None",
+        "jobs": "cycle start/supervision"
+      },
+      "testScenarios": {
+        "happy": "next cycle proposed from learning",
+        "validation": "paused workspace starts nothing",
+        "authorization": "scoped",
+        "external": "n/a",
+        "retry": "cycle start idempotent"
+      },
+      "evidence": "2026-12: src/lib/autonomy/continuous.ts + continuous-service.ts; tests/continuous-cycles.test.ts; DEVELOPMENT_PROGRESS 'R5 started (opt-in continuous cycles)'. Remaining: the end-to-end run on a live model",
+      "blocker": null
+    },
+    {
+      "id": "US-083",
+      "title": "Run more than one product under one organization",
+      "epic": "Organizations and multi-product",
+      "code": "ORG",
+      "priority": "P1",
+      "status": "Done",
+      "sprint": 7,
+      "wave": 0,
+      "stage": "foundation",
+      "stageName": "Foundation",
+      "story": {
+        "as": "founder",
+        "want": "to run cycles for more than one product in my organization",
+        "so": "a second product does not need a second account"
+      },
+      "businessContext": "docs/product/PRODUCT_REQUIREMENTS.md epic 4. The BOS backlog (docs/user-stories/MULTI_PRODUCT_BACKLOG.md, ADR-005) delivered organizations, product switching, roles and isolation.",
+      "functionalRequirements": [
+        "Organization owns products; members hold org roles and per-product roles",
+        "Product switcher keeps the founder's place per product",
+        "Every cycle, campaign and report is product-scoped",
+        "Cross-product and cross-org access refused server-side"
+      ],
+      "nonFunctionalRequirements": [
+        "Reliability: cross-tenant isolation verified in CI"
+      ],
+      "acceptanceCriteria": [
+        "Given two products, When I switch products mid-cycle, Then I land where I left off in the other product",
+        "Given a campaign of product B, When I request it from product A, Then it is refused"
+      ],
+      "dependencies": {
+        "stories": [
+          "US-016"
+        ],
+        "optional": [],
+        "external": [],
+        "infra": [],
+        "api": []
+      },
+      "technicalImplementation": {
+        "frontend": "Product switcher; /app/organization overview",
+        "backend": "src/lib/organizations.ts, products.ts, permissions.ts",
+        "database": "Organization, OrganizationMember, Workspace.organizationId",
+        "integration": "None",
+        "jobs": "None"
+      },
+      "testScenarios": {
+        "happy": "switch products shows the right data",
+        "validation": "forged product cookie falls back",
+        "authorization": "cross-product IDOR refused",
+        "external": "n/a",
+        "retry": "n/a"
+      },
+      "evidence": "2026-11/12: migrations + backfill (organizations 20261102000000); tests/products.test.ts, organizations.test.ts, org-overview.test.ts, product-switch-path.test.ts, product-roles.test.ts; scripts/multi-product-check.ts 19/19; CI job 'Multi-product isolation (BOS-009/010/014/066)'. See docs/user-stories/MULTI_PRODUCT_BACKLOG.md for the full BOS story set this anchors",
+      "blocker": null
+    },
+    {
+      "id": "US-084",
+      "title": "Onboarding is the first cycle",
+      "epic": "User onboarding",
+      "code": "ONB",
+      "priority": "P0",
+      "status": "Done",
+      "sprint": 7,
+      "wave": 0,
+      "stage": 1,
+      "stageName": "Stage 1 — Ship / intake",
+      "story": {
+        "as": "new user",
+        "want": "onboarding to take me from my product URL to a running first cycle in four steps",
+        "so": "the first session produces distribution work, not a settings tour"
+      },
+      "businessContext": "docs/mvp-blockers/04: onboarding stopped before the first campaign. Decision: onboarding IS the first cycle ([docs/ONBOARDING_360.md](../docs/ONBOARDING_360.md)); the nine-stage wizard remains as 'Detailed setup' (US-018).",
+      "functionalRequirements": [
+        "Four steps: Your site → Confirm ('Is this you?') → Your market → First cycle (angle, goal, channels)",
+        "A product URL from the landing hero prefills the site step",
+        "Progress bar: reached steps reopen, later steps cannot be skipped to",
+        "Starting the first cycle completes onboarding: saves the snapshot, applies the browser time zone while the workspace holds the default, records onboarding_complete, opens the cycle page with a 'Your next step' card",
+        "Explore-first and Detailed setup stay available; onboarding is never a gate"
+      ],
+      "nonFunctionalRequirements": [
+        "Honesty: every field carries its source; 'inferred' fields are marked for the founder to check",
+        "Performance: the market scan and trend radar start during Confirm so the market step is ready on arrival"
+      ],
+      "acceptanceCriteria": [
+        "Given a new founder pastes their product URL, When they reach the First cycle step and start the cycle, Then onboarding completes and the cycle page opens with their next step",
+        "Given a founder who chose 'Look around first', When they open the app, Then nothing is blocked and the onboarding prompt returns until their first cycle"
+      ],
+      "dependencies": {
+        "stories": [
+          "US-021",
+          "US-023"
+        ],
+        "optional": [
+          "US-018",
+          "US-085",
+          "US-086"
+        ],
+        "external": [],
+        "infra": [],
+        "api": []
+      },
+      "technicalImplementation": {
+        "frontend": "src/app/onboarding/page.tsx → CycleIntakeForm (src/app/app/cycles/new/cycle-intake-form.tsx); ExploreFirst; welcome state on the cycle page",
+        "backend": "POST /api/product/snapshot; POST /api/profile (completes onboarding, applies time zone); POST /api/goals",
+        "database": "User.onboardingCompletedAt; Workspace.timeZone; OnboardingStage(workspace)",
+        "integration": "None",
+        "jobs": "product.analyze, market scan, trends"
+      },
+      "testScenarios": {
+        "happy": "URL → cycle started → onboarding complete",
+        "validation": "cycle refuses without an objective, metric, target, window and 2+ channels with one live",
+        "authorization": "scoped",
+        "external": "site unreadable → error with retry / start from scratch",
+        "retry": "returning founder resumes with the saved profile and scan"
+      },
+      "evidence": "2026-11-07: delivered on mvp/socialflow-foundation (commits 763cdf3, e1ec9dc, 096949f, 2ef335a); [docs/ONBOARDING_360.md](../docs/ONBOARDING_360.md) documents the flow; checked in the CI founder journey (148 checks over HTTP); docs/mvp-blockers/04 closed",
+      "blocker": null
+    },
+    {
+      "id": "US-085",
+      "title": "Read the market around the product",
+      "epic": "User onboarding",
+      "code": "ONB",
+      "priority": "P1",
+      "status": "Done",
+      "sprint": 7,
+      "wave": 0,
+      "stage": 2,
+      "stageName": "Stage 2 — Understand",
+      "story": {
+        "as": "new user",
+        "want": "the market step to show competitors, the threads where buyers talk, and opportunities — each with its evidence",
+        "so": "the first cycle starts from what the market actually says"
+      },
+      "businessContext": "STRATEGY.md §7 stage 2 (Understand) and the onboarding 360° market panel. Research stays labelled and sourced; nothing is invented.",
+      "functionalRequirements": [
+        "Competitors read on their own sites, with their promise and position",
+        "Conversations: public threads where this market talks",
+        "People: who is asking for or switching away from tools like it",
+        "3–5 opportunities, each citing its evidence and a first step",
+        "Founder edits (remove/add competitors, change search terms) steer a rescan; kept opportunities become one-click cycle angles"
+      ],
+      "nonFunctionalRequirements": [
+        "Honesty: every item links its source or is marked inferred; no fabricated market facts",
+        "Performance: scan runs during the Confirm step; rescan on demand"
+      ],
+      "acceptanceCriteria": [
+        "Given an analysed product, When the market scan finishes, Then competitors and opportunities each show their source",
+        "Given I remove a competitor and rescan, When the scan runs again, Then my edits are part of the next request"
+      ],
+      "dependencies": {
+        "stories": [
+          "US-022"
+        ],
+        "optional": [
+          "US-084"
+        ],
+        "external": [
+          "The product's market sites (public pages)"
+        ],
+        "infra": [],
+        "api": []
+      },
+      "technicalImplementation": {
+        "frontend": "MarketStep + MarketSections (intake components)",
+        "backend": "src/lib/research/{market,competitors,runner}.ts; POST /api/product/analyze/:id/research",
+        "database": "MarketResearch stored with the analysis",
+        "integration": "safeFetch (public pages only)",
+        "jobs": "research runner"
+      },
+      "testScenarios": {
+        "happy": "scan produces sourced findings",
+        "validation": "malformed research rejected",
+        "authorization": "scoped to the analysis",
+        "external": "unreachable site → partial scan with reasons",
+        "retry": "rescan with edits"
+      },
+      "evidence": "2026-11-07: part of the onboarding 360° (docs/ONBOARDING_360.md §3); src/lib/research/runner.ts persists the scan with the analysis and reloads it for a returning founder; tests/market-research.test.ts; exercised in the CI founder journey",
+      "blocker": null
+    },
+    {
+      "id": "US-086",
+      "title": "Trend radar: what is working on each platform",
+      "epic": "User onboarding",
+      "code": "ONB",
+      "priority": "P1",
+      "status": "Done",
+      "sprint": 7,
+      "wave": 0,
+      "stage": 2,
+      "stageName": "Stage 2 — Understand",
+      "story": {
+        "as": "new user",
+        "want": "the onboarding to show what is trending where my buyers are",
+        "so": "the first cycle's format and hook start from current platform reality"
+      },
+      "businessContext": "The 360° onboarding's trend radar: live posts where an official API allows it, one-click research where none exists.",
+      "functionalRequirements": [
+        "Live trending posts via official APIs (YouTube, Reddit, Bluesky with keys; Hacker News, DEV)",
+        "One-click research links where no API exists (TikTok, Instagram, Facebook, LinkedIn, X, Pinterest)",
+        "Interest over 12 months, hashtags, and what to post per platform",
+        "A content idea can become the cycle's angle in one click ('Make this my first cycle')"
+      ],
+      "nonFunctionalRequirements": [
+        "Honesty: platforms without data are labelled, never estimated",
+        "Performance: radar runs after the market scan; refreshable"
+      ],
+      "acceptanceCriteria": [
+        "Given an analysed product, When the radar finishes, Then each platform row shows its data or an honest 'research' link, never invented numbers",
+        "Given a content idea, When I make it my first cycle, Then the cycle step opens with that idea as the angle"
+      ],
+      "dependencies": {
+        "stories": [
+          "US-085"
+        ],
+        "optional": [
+          "US-084"
+        ],
+        "external": [
+          "YouTube/Reddit/Bluesky APIs (optional keys)"
+        ],
+        "infra": [],
+        "api": []
+      },
+      "technicalImplementation": {
+        "frontend": "TrendRadar (intake component)",
+        "backend": "src/lib/research/trends/*; POST /api/product/analyze/:id/trends",
+        "database": "TrendsReport stored with the analysis",
+        "integration": "Official platform APIs where allowed",
+        "jobs": "trends runner"
+      },
+      "testScenarios": {
+        "happy": "radar renders platform rows",
+        "validation": "malformed trends rejected",
+        "authorization": "scoped",
+        "external": "API without keys → labelled research link",
+        "retry": "refresh after failure"
+      },
+      "evidence": "2026-11-07: part of the onboarding 360° (docs/ONBOARDING_360.md §3.3); YouTube key kept out of request URLs (commit 392a22c); tests/trend-radar.test.ts; exercised in the CI founder journey",
       "blocker": null
     }
   ]

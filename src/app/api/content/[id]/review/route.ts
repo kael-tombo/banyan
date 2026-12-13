@@ -76,34 +76,29 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     data.rejectionReason = null;
   }
 
-  const updated = await prisma.contentItem.update({ where: { id: item.id }, data: { status: target, ...data } });
+  const label = postLabel(item);
+  const name = label.generated ? `${label.name}${item.campaign ? ` for “${cycleName(item.campaign.name)}”` : ""}` : `“${item.title}”`;
+  const vouchedFor = vouched.length ? ` They vouched for ${vouched.length} unsupported claim${vouched.length === 1 ? "" : "s"}: ${vouched.map((v) => `"${v.phrase}"`).join(", ")}.` : "";
+  const event = {
+    workspaceId: ctx.workspace.id,
+    type: parsed.data.action === "reject" ? ("rejection" as const) : ("approval" as const),
+    actorSummary: ctx.user.email,
+    summary:
+      parsed.data.action === "approve" ? `${name} approved by ${ctx.user.name}.${vouchedFor} It can now be published.`
+      : parsed.data.action === "reject" ? `${name} rejected: ${parsed.data.reason}`
+      : `${name} moved to ${target} by ${ctx.user.name}.`,
+    meta: { contentItemId: item.id, ...(parsed.data.action === "approve" ? { approverId: ctx.user.id, vouchedClaims: vouched } : {}) },
+  };
 
-  if (parsed.data.action === "approve") {
-    await recordActivity({
-      workspaceId: ctx.workspace.id,
-      type: "approval",
-      actorType: "user",
-      actorSummary: ctx.user.email,
-      summary: `${postLabel(item).generated ? `${postLabel(item).name}${item.campaign ? ` for “${cycleName(item.campaign.name)}”` : ""}` : `“${item.title}”`} approved by ${ctx.user.name}.${vouched.length ? ` They vouched for ${vouched.length} unsupported claim${vouched.length === 1 ? "" : "s"}: ${vouched.map((v) => `"${v.phrase}"`).join(", ")}.` : ""} It can now be published.`,
-      meta: { contentItemId: item.id, approverId: ctx.user.id, vouchedClaims: vouched },
-    });
-  } else if (parsed.data.action === "reject") {
-    await recordActivity({
-      workspaceId: ctx.workspace.id,
-      type: "rejection",
-      actorType: "user",
-      actorSummary: ctx.user.email,
-      summary: `${postLabel(item).generated ? `${postLabel(item).name}${item.campaign ? ` for “${cycleName(item.campaign.name)}”` : ""}` : `“${item.title}”`} rejected: ${parsed.data.reason}`,
-      meta: { contentItemId: item.id },
-    });
-  } else {
-    await recordActivity({
-      workspaceId: ctx.workspace.id,
-      type: "approval",
-      summary: `${postLabel(item).generated ? `${postLabel(item).name}${item.campaign ? ` for “${cycleName(item.campaign.name)}”` : ""}` : `“${item.title}”`} moved to ${target} by ${ctx.user.name}.`,
-      meta: { contentItemId: item.id },
-    });
-  }
+  // The decision and its audit event are one write (US-065), and it covers only the
+  // text that was checked: an edit or another decision in between refuses it.
+  const updated = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.contentItem.updateMany({ where: { id: item.id, status: item.status, body: item.body }, data: { status: target, ...data } });
+    if (count !== 1) return null;
+    await recordActivity(event, tx);
+    return tx.contentItem.findUniqueOrThrow({ where: { id: item.id } });
+  });
+  if (!updated) return apiError("This draft changed while you were deciding. Reload it and look again.", 409, { code: "changed" });
 
   await syncCampaignLifecycle(updated.campaignId);
   return json({ item: updated });

@@ -1,4 +1,5 @@
 import { postLabel } from "@/lib/formats";
+import { formatInZone } from "@/lib/time-zone";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "Calendar" };
 export default async function CalendarPage() {
   const ctx = await requireWorkspaceServer();
 
-  const [scheduled, published, approved, publications, profile] = await Promise.all([
+  const [scheduled, published, approved, publications] = await Promise.all([
     prisma.contentItem.findMany({
       where: { workspaceId: ctx.workspace.id, status: "scheduled" },
       orderBy: { scheduledFor: "asc" },
@@ -34,10 +35,9 @@ export default async function CalendarPage() {
       take: 20,
       include: { contentItem: { select: { id: true, title: true, channel: true, format: true } } },
     }),
-    prisma.productProfile.findUnique({ where: { workspaceId: ctx.workspace.id } }),
   ]);
 
-  const timezone = profile?.timezone ?? "UTC";
+  const timezone = ctx.workspace.timeZone;
 
   return (
     <>
@@ -63,7 +63,7 @@ export default async function CalendarPage() {
                     {i.title}
                   </Link>
                   <span className="whitespace-nowrap text-xs text-charcoal-soft">
-                    {i.scheduledFor ? i.scheduledFor.toLocaleString() : "not set"}
+                    {i.scheduledFor ? formatInZone(i.scheduledFor, timezone) : "not set"}
                   </span>
                 </li>
               ))}
@@ -132,7 +132,7 @@ export default async function CalendarPage() {
                   {i.title}
                 </Link>
                 <span className="whitespace-nowrap text-xs text-charcoal-soft">
-                  {i.publishedAt ? i.publishedAt.toLocaleString() : "unknown time"}
+                  {i.publishedAt ? formatInZone(i.publishedAt, timezone) : "unknown time"}
                 </span>
               </li>
             ))}

@@ -68,6 +68,13 @@ describe("nextRetryDelayMs", () => {
     expect(nextRetryDelayMs(1, { jitter: 0, retryAfterMs: 10_000 })).toBe(10_000);
   });
 
+  it("never asks again sooner than the provider's Retry-After", () => {
+    for (let n = 1; n <= 5; n++) {
+      expect(nextRetryDelayMs(n, { retryAfterMs: 600_000 })).toBeGreaterThanOrEqual(600_000);
+      expect(nextRetryDelayMs(n, { retryAfterMs: 600_000 })).toBeLessThanOrEqual(600_000 * 1.15);
+    }
+  });
+
   it("caps a hostile or huge provider Retry-After", () => {
     expect(nextRetryDelayMs(1, { jitter: 0, retryAfterMs: 7 * 24 * 60 * 60 * 1000 })).toBe(RETRY_MAX_DELAY_MS);
   });

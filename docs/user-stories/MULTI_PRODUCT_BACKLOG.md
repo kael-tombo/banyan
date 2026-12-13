@@ -1,8 +1,13 @@
 # Multi-product backlog (BOS-001 … BOS-072)
 
+> **2026-12-12:** this file remains the detailed multi-product backlog. It is anchored into the unified generated
+> backlog by [US-083](../USER_STORIES.md#us-083) ("Run more than one product under one organization") and shows up
+> in the generated [Vision → Story Map](../VISION_STORY_MAP.md). Statuses here and in
+> [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md) are the detail behind that anchor.
+
 The "God mode" brief's backlog, written against the real codebase (Phase 0:
-[MULTI_PRODUCT_PHASE0.md](../architecture/MULTI_PRODUCT_PHASE0.md), ADR-005). IDs are **BOS-** because `US-001…077`
-already name the single-product backlog ([USER_STORIES.md](../USER_STORIES.md)). Where a BOS story is already met by
+[MULTI_PRODUCT_PHASE0.md](../architecture/MULTI_PRODUCT_PHASE0.md), ADR-005). IDs are **BOS-** because `US-001…083`
+already name the unified backlog ([USER_STORIES.md](../USER_STORIES.md)). Where a BOS story is already met by
 working code, it says **DONE** and names the US story or commit that delivered it, rather than restating it.
 
 **Status legend:** BLOCKED · READY · IN_PROGRESS · REVIEW · TESTING · DONE. A story is DONE only when its acceptance

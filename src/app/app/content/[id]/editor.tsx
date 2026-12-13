@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, FormEvent, useMemo } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { formatInZone, zonedToUtc } from "@/lib/time-zone";
 import { Badge, Button, Card, EmptyState, ErrorNote, Field, Input, Select, StatusBadge, Textarea, Loading } from "@/components/ui";
 import { CHANNEL_META, CHANNEL_FORMATS, isChannel } from "@/lib/formats";
 import { PublicationState } from "@/components/PublicationState";
@@ -159,8 +161,9 @@ export function ContentEditor({
   }
 
   async function sched() {
-    if (!scheduleAt) { setError("Pick a time first."); return; }
-    await post(`/api/content/${item.id}/schedule`, { scheduledFor: new Date(scheduleAt).toISOString() }, "schedule");
+    const at = zonedToUtc(scheduleAt, timezone);
+    if (!at) { setError("Pick a time first."); return; }
+    await post(`/api/content/${item.id}/schedule`, { scheduledFor: at.toISOString() }, "schedule");
   }
 
   async function cancelSchedule() {
@@ -451,7 +454,7 @@ export function ContentEditor({
                 </div>
               </div>
             )}
-            {item.approvedAt && <p className="text-xs text-moss">Approved at {new Date(item.approvedAt).toLocaleString()} — approval recorded server-side with the approver's identity.</p>}
+            {item.approvedAt && <p className="text-xs text-moss">Approved at {formatInZone(item.approvedAt, timezone)} — approval recorded server-side with the approver's identity.</p>}
             {item.rejectionReason && <p className="rounded-md bg-clay/5 px-2 py-1 text-xs text-clay">Rejected: {item.rejectionReason}</p>}
 
             {!locked && (
@@ -570,9 +573,12 @@ export function ContentEditor({
             {/* With a connection: Banyan publishes, the founder picks when. */}
             {canAutoPublish && item.status === "approved" && (
               <div className="flex flex-col gap-2">
-                <Field label={'Schedule for (UTC — workspace: ${timezone})'.replace("${timezone}", timezone)}>
-                  <Input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} aria-label="Schedule time" />
+                <Field label="Schedule for" htmlFor="schedule-at">
+                  <Input id="schedule-at" type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} aria-describedby="schedule-zone" />
                 </Field>
+                <p id="schedule-zone" className="text-xs text-charcoal-soft">
+                  {timezone} time, your workspace&apos;s zone. <Link href="/app/workspace" className="text-forest hover:underline">Change</Link>
+                </p>
                 <Button size="sm" onClick={sched} disabled={!!busy}><CalendarClock size={13} aria-hidden="true" /> Schedule publication</Button>
                 <Button size="sm" variant="primary" onClick={publishNow} disabled={!!busy}>Publish now</Button>
               </div>
@@ -581,10 +587,10 @@ export function ContentEditor({
               <div className="flex flex-col gap-2">
                 {publications.some((p) => p.status === "scheduled" && p.externalId) ? (
                   <p className="text-xs text-charcoal-soft">
-                    SocialFlow.ai has this post but has not confirmed it is live. Banyan checks again {item.scheduledFor ? `at ${new Date(item.scheduledFor).toLocaleString()}` : "shortly"} and marks it published only when SocialFlow.ai confirms. Cancelling also cancels it in SocialFlow.ai.
+                    SocialFlow.ai has this post but has not confirmed it is live. Banyan checks again {item.scheduledFor ? `at ${formatInZone(item.scheduledFor, timezone)}` : "shortly"} and marks it published only when SocialFlow.ai confirms. Cancelling also cancels it in SocialFlow.ai.
                   </p>
                 ) : (
-                  <p className="text-xs text-charcoal-soft">Scheduled for {item.scheduledFor ? new Date(item.scheduledFor).toLocaleString() : "?"}. The publishing worker attempts delivery then; until then its state is pending.</p>
+                  <p className="text-xs text-charcoal-soft">Scheduled for {item.scheduledFor ? formatInZone(item.scheduledFor, timezone) : "?"}. The publishing worker attempts delivery then; until then its state is pending.</p>
                 )}
                 <Button size="sm" variant="secondary" onClick={cancelSchedule} disabled={!!busy}>Cancel schedule</Button>
               </div>
@@ -627,10 +633,10 @@ export function ContentEditor({
               {publications.map((p) => (
                 <li key={p.id} className="rounded-md border border-bark/10 bg-ivory p-2.5">
                   <div className="flex items-start justify-between gap-2">
-                    <PublicationState publication={p} />
+                    <PublicationState publication={p} timeZone={timezone} />
                     <span className="shrink-0 text-xs text-charcoal-soft">{p.provider}{p.manual ? " (manual)" : ""} · {p.attempts} attempt(s)</span>
                   </div>
-                  {p.createdAt && <p className="mt-1 text-xs text-bark/50">attempted {new Date(p.createdAt).toLocaleString()}</p>}
+                  {p.createdAt && <p className="mt-1 text-xs text-bark/50">attempted {formatInZone(p.createdAt, timezone)}</p>}
                 </li>
               ))}
             </ul>
@@ -650,7 +656,7 @@ export function ContentEditor({
               {revisions.map((r) => (
                 <li key={r.id} className="border-b border-bark/5 pb-1.5">
                   <span className="flex items-center justify-between text-bark/70">
-                    <span>{new Date(r.createdAt).toLocaleString()}</span>
+                    <span>{formatInZone(r.createdAt, timezone)}</span>
                     <Badge variant={r.authorType === "ai" ? "forest" : r.authorType === "system" ? "charcoal" : "warm"}>{r.authorType}</Badge>
                   </span>
                   <span className="mt-0.5 block text-charcoal-soft">{r.note}</span>

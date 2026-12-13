@@ -2,7 +2,8 @@ import { z } from "zod";
 import { CHANNELS, CHANNEL_FORMATS, CHANNEL_META, type Channel } from "@/lib/formats";
 import { extractJSON } from "@/lib/ai/provider";
 import { renderPrompt, type PromptRef } from "@/lib/ai/prompts/registry";
-import { strategyV1 } from "@/lib/ai/prompts/strategy.v1";
+import { strategyV2 } from "@/lib/ai/prompts/strategy.v2";
+import { formatsFor, MAX_FORMATS, type DistributionPreferences } from "./preferences";
 
 /**
  * Structured distribution strategy — US-042 (Workflow B).
@@ -50,6 +51,10 @@ export type StrategyInput = {
   preferredChannels: Channel[];
   capabilities: ChannelCapability[];
   tone?: string;
+  /** What the founder already decided (US-039). Not used when checking a founder's own edit. */
+  preferences?: DistributionPreferences;
+  /** The cycle applies an accepted change, which may be to the cadence: preferences then guide the model without overruling it. */
+  carriesChange?: boolean;
 };
 
 /** The shape a model (or an edit) must produce before the rule checks. */
@@ -171,6 +176,26 @@ function dedupeKpis<T extends { metric: KpiMetric }>(kpis: T[]): T[] {
   return kpis.filter((k, i) => kpis.findIndex((x) => x.metric === k.metric) === i);
 }
 
+/** Channels the founder gave a cadence to must be in the strategy. */
+function missingChannels(body: StrategyBody, input: StrategyInput): Channel[] {
+  return allowedChannels(input).filter((c) => input.preferences?.postsPerWeek[c] && !body.channels.some((x) => x.channel === c));
+}
+
+/** Like capabilities, the founder's cadence and formats are not the model's to decide. */
+export function applyPreferences(body: StrategyBody, preferences: DistributionPreferences | undefined): StrategyBody {
+  if (!preferences) return body;
+  return {
+    ...body,
+    channels: body.channels.map((c) => {
+      const chosen = formatsFor(preferences, c.channel);
+      if (chosen.length === 0) return c;
+      const kept = c.formats.filter((f) => chosen.includes(f));
+      return { ...c, formats: kept.length ? kept : chosen.slice(0, MAX_FORMATS) };
+    }),
+    frequency: body.frequency.map((f) => ({ ...f, posts_per_week: preferences.postsPerWeek[f.channel] ?? f.posts_per_week })),
+  };
+}
+
 const fact = (input: StrategyInput, ...labels: string[]) => input.facts.find((f) => labels.includes(f.label));
 
 /** Quote profile text instead of splicing it into a sentence it was not written for. */
@@ -178,14 +203,16 @@ const quote = (text: string) => `“${text.trim().replace(/[.\s]+$/, "").slice(0
 
 /** A strategy built only from the facts, for when no model output is usable. */
 export function templateStrategy(input: StrategyInput): StrategyBody {
-  const channels = allowedChannels(input).filter((c) => c !== "shortvideo").slice(0, 2);
+  const prefs = input.preferences;
+  const wanted = allowedChannels(input).filter((c) => prefs?.postsPerWeek[c]);
+  const channels = [...wanted, ...allowedChannels(input).filter((c) => c !== "shortvideo" && !wanted.includes(c))].slice(0, Math.max(2, wanted.length));
   const picked = channels.length > 0 ? channels : allowedChannels(input).slice(0, 1);
   const audience = fact(input, "Audience");
   const problem = fact(input, "Problem", "Audience pain");
   const value = fact(input, "Value proposition", "Description");
   const cites = [audience, problem, value].filter((f): f is ProfileFact => Boolean(f)).map((f) => f.id);
 
-  return {
+  const body: StrategyBody = {
     channels: picked.map((channel, i) => {
       const cap = input.capabilities.find((c) => c.channel === channel);
       return {
@@ -208,7 +235,7 @@ export function templateStrategy(input: StrategyInput): StrategyBody {
       ...(value ? [{ angle: `Show what changes: ${quote(value.text)}` }] : []),
       ...(!problem && !value ? [{ angle: "Lead with the problem the product solves, in the words customers use" }] : []),
     ],
-    objectives: [input.objective || "Reach the first people who have this problem and learn which message brings them in"],
+    objectives: [input.objective || "Reach the first people who have this problem and learn which message brings them in", ...(prefs?.audienceFocus ? [`Speak to ${quote(prefs.audienceFocus)} first`] : [])],
     frequency: picked.map((channel) => ({ channel, posts_per_week: channel === "x" ? 3 : 2 })),
     kpis: [
       { metric: "tracked_visits", target: null, why: "Shows which posts bring people to the product", source: "first_party" },
@@ -217,6 +244,7 @@ export function templateStrategy(input: StrategyInput): StrategyBody {
     assumptions: ["Targets are left empty until there is a first week of recorded data."],
     labelled_as: "hypothesis",
   };
+  return applyPreferences(body, prefs);
 }
 
 export async function generateStrategy(input: StrategyInput, complete?: StrategyCompleter): Promise<StrategyOutcome> {
@@ -225,7 +253,7 @@ export async function generateStrategy(input: StrategyInput, complete?: Strategy
 
   let reason: string | null = complete ? null : "No model provider configured.";
   if (complete) {
-    const prompt = renderPrompt(strategyV1, input);
+    const prompt = renderPrompt(strategyV2, input);
     for (let attempt = 1; attempt <= 2; attempt++) {
       let res: Awaited<ReturnType<StrategyCompleter>>;
       try {
@@ -245,11 +273,12 @@ export async function generateStrategy(input: StrategyInput, complete?: Strategy
           reason = `Model output did not match the strategy schema (${parsed.error.issues[0]?.path.join(".") || "root"}).`;
         } else {
           const checked = finalizeStrategy(parsed.data, input);
-          if (checked.ok) {
+          const missing = checked.ok && !input.carriesChange ? missingChannels(checked.body, input) : [];
+          if (checked.ok && missing.length === 0) {
             valid = true;
-            return { body: checked.body, method: "model", prompt: prompt.ref, fallbackReason: null };
+            return { body: input.carriesChange ? checked.body : applyPreferences(checked.body, input.preferences), method: "model", prompt: prompt.ref, fallbackReason: null };
           }
-          reason = `Model output broke a strategy rule: ${checked.problems[0]}.`;
+          reason = `Model output broke a strategy rule: ${checked.ok ? `it left out ${missing.join(", ")}, which you gave a cadence` : checked.problems[0]}.`;
         }
       } catch {
         reason = "Model output was not JSON.";

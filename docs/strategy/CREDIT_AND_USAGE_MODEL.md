@@ -6,11 +6,12 @@ A credit is a **unit of billable AI work**, not a token. The customer sees an es
 system holds credits before starting, settles only for work produced, and releases the hold on failure.
 
 This is already implemented in `src/lib/credits`: `reserve`, `settle`, `release`, `refund`, `grant`,
-`adjust`, with idempotency keys and transactional locking. Expiry (`expire`) exists in the ledger but monthly
-grants/expiry are not yet scheduled.
+`adjust`, with idempotency keys and transactional locking. Since 2026-12-14
+every grant is a batch with its own expiry (`src/lib/credits/batches.ts`).
 
-**Current state vs proposal:** the code grants **50 credits once per organization** (`STARTER_GRANT`), not 25
-per month. No plan limits, subscriptions or monthly renewals are enforced. The allowances in §4 are proposed
+**Current state vs proposal:** the code grants **50 credits once per organization** (`STARTER_GRANT`), then
+**25 a month** from the following month unless a paid plan is active (`FREE_MONTHLY_CREDITS`). A paid invoice
+grants the plan's credits. Plan limits are not enforced. The allowances in §4 are proposed
 pricing targets, not current entitlements.
 
 ## 2. Current consumption
@@ -69,7 +70,9 @@ plan's cycle allowance from its included credits at 15 per cycle, so the two can
 - On downgrade/cancel: unused top-ups remain until expiry; monthly credits end with the period.
 - On failed payment: 7-day grace period, then read-only; content is never deleted immediately.
 
-Current code lacks batch expiry. Implement before selling top-ups.
+Implemented 2026-12-14, with a notice in the app seven days before credits lapse. An annual invoice grants twelve
+months of credits at once, and they lapse at the end of that year. Top-ups are not sold yet; an operator grant can
+carry an expiry (`npm run credits:grant -- <product> 100 "<reason>" --expires 2027-12-14`).
 
 ## 6. Overage and failure behavior
 

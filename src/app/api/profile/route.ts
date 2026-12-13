@@ -7,6 +7,7 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { approvalState, editBump, markUserFields } from "@/lib/product/profile-review";
 import { isValidTimeZone } from "@/lib/onboarding/stages";
+import { GOAL_KEYS } from "@/lib/strategy/preferences";
 import { markStage } from "@/lib/onboarding/progress";
 
 const schema = z.object({
@@ -17,10 +18,11 @@ const schema = z.object({
   problem: z.string().trim().min(10).max(1000),
   valueProp: z.string().trim().min(10).max(500),
   audience: z.string().trim().max(300).optional(),
-  goal: z.enum(["first_users", "launch", "audience", "leads", "activation", "conversions", ""]).optional(),
+  goal: z.enum([...GOAL_KEYS, ""]).optional(),
   goalTarget: z.number().int().min(0).max(1_000_000).nullable().optional(),
   goalMetric: z.union([z.string().trim().max(120), z.literal("")]).optional(),
-  timezone: z.string().trim().max(60).optional(),
+  // Saved on the workspace: scheduling, the calendar and the autopilot all read it there (US-019).
+  timeZone: z.string().trim().max(60).refine(isValidTimeZone, "Unknown time zone. Use a name like Africa/Nairobi.").optional(),
   channels: z.array(z.enum(["x", "linkedin", "shortvideo"])).min(1).max(3).optional(),
   brandVoice: z
     .object({
@@ -109,9 +111,13 @@ export async function PATCH(req: NextRequest) {
       ...(d.goal ? { goal: d.goal } : {}),
       ...(d.goalTarget !== undefined ? { goalTarget: d.goalTarget } : {}),
       ...(d.goalMetric !== undefined ? { goalMetric: d.goalMetric } : {}),
-      ...(d.timezone ? { timezone: d.timezone } : {}),
       ...(d.channels ? { channels: JSON.stringify(d.channels) } : {}),
     });
+  }
+
+  const timeZone = voiceOnly ? undefined : (parsed.data as z.infer<typeof schema>).timeZone;
+  if (timeZone && timeZone !== ctx.workspace.timeZone) {
+    await prisma.workspace.update({ where: { id: ctx.workspace.id }, data: { timeZone } });
   }
 
   // US-023 / US-020: whatever the founder edits is theirs; editing an approved
@@ -140,7 +146,6 @@ export async function PATCH(req: NextRequest) {
         ...(d.goal ? { goal: d.goal } : {}),
         ...(d.goalTarget !== undefined ? { goalTarget: d.goalTarget } : {}),
         ...(d.goalMetric !== undefined ? { goalMetric: d.goalMetric } : {}),
-        ...(d.timezone ? { timezone: d.timezone } : {}),
         ...(d.channels ? { channels: JSON.stringify(d.channels) } : {}),
         ...(d.brandVoice ? { brandVoice: JSON.stringify(d.brandVoice) } : {}),
         fieldSources: markUserFields("{}", written),

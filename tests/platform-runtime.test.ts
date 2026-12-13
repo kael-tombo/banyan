@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PLATFORM_AGENTS, PLATFORM_CHAT_WORKFLOW, PLATFORM_COMMANDER, PLATFORM_TOOL_DEFS, PLATFORM_WORKFLOWS, PlatformClient } from "@/lib/agents/runtime/platform/client";
+import { PLATFORM_AGENTS, PLATFORM_CHAT_WORKFLOW, PLATFORM_COMMANDER, PLATFORM_TOOL_DEFS, PLATFORM_WORKFLOWS, PlatformClient, contentVersion } from "@/lib/agents/runtime/platform/client";
 
 /**
  * The platform runtime's registration is the contract with the central-brain
@@ -58,7 +58,34 @@ describe("platform registration", () => {
   });
 
   it("runs the commander through one chat workflow", () => {
-    expect(PLATFORM_CHAT_WORKFLOW.steps).toEqual([{ id: "commander", agent: { id: "banyan-commander", version: 1 } }]);
+    expect(PLATFORM_CHAT_WORKFLOW.steps).toEqual([{ id: "commander", agent: { id: "banyan-commander", version: PLATFORM_COMMANDER.version } }]);
+  });
+
+  it("gives a changed definition a new version, so the platform's immutable versions never conflict", async () => {
+    const { version, ...definition } = PLATFORM_COMMANDER;
+    expect(contentVersion(definition)).toBe(version);
+    expect(contentVersion({ ...definition, instructions: definition.instructions + " " })).not.toBe(version);
+    for (const d of [...PLATFORM_AGENTS, ...PLATFORM_WORKFLOWS]) {
+      expect(Number.isInteger(d.version) && d.version >= 1 && d.version <= 2 ** 31 - 1).toBe(true);
+    }
+
+    // A platform that already holds an older commander under version 1, with the platform's own rule.
+    const stored = new Map([["/v1/agents/banyan-commander/versions/1", "older wording"]]);
+    const runs: unknown[] = [];
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      const body = String(init?.body);
+      if (path === "/v1/runs") runs.push((JSON.parse(body) as { workflow: unknown }).workflow);
+      const conflict = path.includes("/versions/") && stored.has(path) && stored.get(path) !== body;
+      if (!conflict) stored.set(path, body);
+      return new Response(conflict ? '{"error":"different content"}' : "{}", { status: conflict ? 409 : 200 });
+    }) as unknown as typeof fetch;
+    const client = new PlatformClient({ baseUrl: "https://platform.test", apiKey: "test-key", fetchImpl });
+    await client.register();
+    await client.register();
+    await client.startRun({ workflow: "banyan-chat", workspaceId: "ws", brief: "hi" });
+    expect(runs).toEqual([{ id: "banyan-chat", version: PLATFORM_CHAT_WORKFLOW.version }]);
+    expect(stored.has(`/v1/workflows/banyan-chat/versions/${PLATFORM_CHAT_WORKFLOW.version}`)).toBe(true);
   });
 
   it("registers the planner, researcher, writer and critic with the tools their briefs name", () => {

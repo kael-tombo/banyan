@@ -69,12 +69,4 @@ export function canSkip(key: StageKey, current: StageStatus): SkipCheck {
   return { ok: true };
 }
 
-/** A real IANA time zone, as known to this runtime (US-019). */
-export function isValidTimeZone(tz: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
-    return true;
-  } catch {
-    return false;
-  }
-}
+export { isValidTimeZone } from "@/lib/time-zone";

@@ -76,7 +76,7 @@ currently Banyan's only automated publishing path.
 | pytest | Vitest unit/contract tests + `scripts/e2e-acceptance.sh` against Docker | Same acceptance-driven gate |
 | `docs/audit`, `docs/backlog`, … | Existing equivalents in `docs/` (PROJECT_AUDIT, MVP_GAP_ANALYSIS, USER_STORIES, user-stories.json, USER_STORY_DEPENDENCIES, SPRINT_PLAN, IMPLEMENTATION_ROADMAP, DOCKER_DEPLOYMENT, DEVELOPMENT_PROGRESS) | The brief allows adapting filenames when equivalents exist |
 
-The brief's TASK-000…088 are covered by the 77-story backlog (`docs/USER_STORIES.md`). New items it adds (for example credit expiry notifications) become stories there, not a parallel backlog.
+The brief's TASK-000…088 are covered by the 86-story backlog (`docs/USER_STORIES.md`). New items it adds (for example credit expiry notifications) become stories there, not a parallel backlog.
 
 **Consequences.** No rewrite. Work continues down the existing critical path. A Python service is reconsidered only if a dependency forces it, which none does today.
 

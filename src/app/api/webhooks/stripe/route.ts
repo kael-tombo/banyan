@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
       findBlockingSubscription,
       saveStripeCustomer,
       upsertSubscription,
-      grantCredits: (workspaceId, amount, key, note) => grantCredits(workspaceId, amount, key, note),
+      grantCredits: (workspaceId, amount, key, note, expiresAt) => grantCredits(workspaceId, amount, key, note, expiresAt),
       cancelSubscription: (externalId) => cancelSubscription(externalId),
     });
     return json({ received: true, ...result });

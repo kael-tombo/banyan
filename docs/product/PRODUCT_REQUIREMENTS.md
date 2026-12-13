@@ -1,7 +1,8 @@
 # Banyan — Product Requirements
 
-Status: living document, 2026-11-29. The detailed backlog remains
-[`docs/USER_STORIES.md`](../USER_STORIES.md) (77 stories) with dependencies in
+Status: living document, 2026-11-29. The detailed backlog is
+[`docs/USER_STORIES.md`](../USER_STORIES.md) (86 stories after the 2026-12-12 unification and onboarding review), anchored to the
+STRATEGY.md §7 founder journey in [`docs/VISION_STORY_MAP.md`](../VISION_STORY_MAP.md), with dependencies in
 [`docs/USER_STORY_DEPENDENCIES.md`](../USER_STORY_DEPENDENCIES.md).
 
 ## 1. Product
@@ -63,7 +64,7 @@ approved intelligence; it does not recreate it. Postiz is removed and must not r
 19. Billing and usage foundations
 20. Docker, operations and observability
 
-Every epic is represented in the existing 77-story backlog; stories use `US-###` identifiers and the
+Every epic is represented in the existing 86-story backlog; stories use `US-###` identifiers and the
 format defined in `docs/USER_STORIES.md`. New work should extend that file rather than fork a second
 backlog.
 

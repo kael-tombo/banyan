@@ -227,6 +227,17 @@ req GET "/api/goals/$GOAL_ID" "$JAR2"
 PERSIST=$(printf '%s' "$BODY" | jget '.goal.id')
 check "$PERSIST" "$GOAL_ID" "goal and its data persist across sessions"
 
+# US-019: the zone chosen in onboarding is the one the calendar uses, and the Workspace page edits the same one.
+req GET /app/calendar "$JAR1"
+contains "$BODY" 'Africa/Nairobi' "the calendar shows times in the workspace's zone"
+TZ_PROFILE='"name":"Acme Launch Tracker","description":"Acme helps indie founders track product launches.","stage":"public_beta","problem":"Founders scatter updates across five tools.","valueProp":"One tracker shows every launch."'
+req PATCH /api/profile "$JAR1" "{$TZ_PROFILE,\"timeZone\":\"Mars/Olympus\"}"
+                                       check "$STATUS" 400 "the Workspace page refuses an unknown time zone"
+req PATCH /api/profile "$JAR1" "{$TZ_PROFILE,\"timeZone\":\"Asia/Tokyo\"}"
+                                       check "$STATUS" 200 "the Workspace page saves a time zone"
+req GET /app/calendar "$JAR1"
+contains "$BODY" 'Asia/Tokyo' "the calendar follows the new zone"
+
 # --- 8. Tenant isolation -------------------------------------------------------
 req POST /api/auth/signup "$JAR3" "{\"name\":\"E2E Other\",\"email\":\"$U2\",\"password\":\"e2e-password-2\"}"
                                        check "$STATUS" 201 "second user signs up"
@@ -266,10 +277,22 @@ contains "$BODY" '"approvedAt":null' "the new version needs approving again"
 
 # US-042: a structured strategy, only from an approved profile.
 # The founder rewrote every analysis field, so the profile is their own words and needs no extra approval.
+# US-039: the founder decides the cadence first; it changes neither the profile version nor its approval.
+req PUT /api/onboarding "$JAR3" '{"stage":"preferences","data":{"postsPerWeek":{"linkedin":8}}}'
+                                       check "$STATUS" 400 "8 posts per week refused"
+contains "$BODY" "between 1 and 7" "the refusal says which cadence is possible"
+req PUT /api/onboarding "$JAR3" '{"stage":"preferences","data":{"audienceFocus":"Someone else entirely"}}'
+                                       check "$STATUS" 422 "an audience outside the profile is refused"
+req PUT /api/onboarding "$JAR3" '{"stage":"preferences","data":{"channels":["x","linkedin"],"postsPerWeek":{"linkedin":3},"formats":["insight","founder_story"]}}'
+                                       check "$STATUS" 200 "distribution preferences saved"
+req PUT /api/onboarding "$JAR3" '{"stage":"preferences","data":{"postsPerWeek":{"linkedin":3}}}'
+contains "$BODY" '"formats":["insight","founder_story"]' "preferences left out of a save are kept"
+req GET /app/workspace "$JAR3";        contains "$BODY" "Distribution preferences" "the Workspace page shows the preferences"
 req POST /api/strategies "$JAR3" '{}'
                                        check "$STATUS" 201 "strategy generated from the approved profile"
 SID=$(printf '%s' "$BODY" | jget '.strategy.id')
 contains "$BODY" '"profileVersion":2' "strategy records the profile version it came from"
+contains "$BODY" '"channel":"linkedin","posts_per_week":3' "the strategy proposes the chosen 3 posts per week on LinkedIn"
 contains "$BODY" '"labelled_as":"hypothesis"' "strategy is labelled a hypothesis"
 contains "$BODY" '"source":"first_party"' "KPIs are first-party measurements"
 contains "$BODY" '"scheduling":false' "unverified scheduling is never assumed"
@@ -325,6 +348,7 @@ req POST /api/content/from-strategy "$JAR3" "{\"strategyId\":\"$S3\"}"
                                        check "$STATUS" 409 "no drafts from a strategy that is not approved"
 req GET /api/credits "$JAR3"
 contains "$BODY" '"available":50' "a new workspace starts with 50 credits"
+req GET /app/credits "$JAR3";          contains "$BODY" "No expiry" "the credits page says when credits expire (US-061)"
 req GET "/api/strategies/$S2" "$JAR3"
 EST=$(printf '%s' "$BODY" | jget '.strategy.draftEstimate.total')
 [ -n "$EST" ] && [ "$EST" -gt 0 ] 2>/dev/null && ok "the strategy shows what its drafts will cost ($EST credits)" || bad "the strategy shows what its drafts will cost" "$BODY"
@@ -427,6 +451,37 @@ hdr() {
 }
 req GET /app/settings "$JAR1";         check "$STATUS" 200 "settings page loads"
 contains "$BODY" "Sign-in methods" "settings lists sign-in methods"
+contains "$BODY" "Where you are signed in" "settings lists sessions"
+
+# US-072 / US-065: notifications and the audit log.
+req GET /api/notifications "$JAR1";    check "$STATUS" 200 "notifications load"
+req POST /api/notifications "$JAR1" '{"all":true}'
+                                       check "$STATUS" 200 "notifications are marked read"
+case "$BODY" in *'"unread":true'*) bad "nothing is unread afterwards" "${BODY:0:300}" ;; *) ok "nothing is unread afterwards" ;; esac
+req GET "/app/activity/log?show=credits" "$JAR1"
+                                       check "$STATUS" 200 "audit log loads"
+                                       contains "$BODY" "Starter credits" "audit log shows credit movements"
+                                       contains "$BODY" "/app/credits?entry=" "a credit event links its ledger entry"
+
+# US-015: a second session is revoked and is signed out on its next request.
+JAR4=/tmp/e2e-jar4.txt; rm -f "$JAR4"
+LOGIN4="{\"email\":\"$U1\",\"password\":\"e2e-password-1\"}"
+req POST /api/auth/login "$JAR4" "$LOGIN4"; check "$STATUS" 200 "second device signs in"
+req GET /api/account/sessions "$JAR1"
+OTHER=$(printf '%s' "$BODY" | jget '.sessions.find(s=>!s.current).id')
+MINE=$(printf '%s' "$BODY" | jget '.sessions.find(s=>s.current).id')
+req DELETE "/api/account/sessions/$OTHER" "$JAR3"; check "$STATUS" 404 "another person cannot revoke it"
+req DELETE "/api/account/sessions/$MINE" "$JAR1";  check "$STATUS" 409 "the current session is not revoked by mistake"
+req DELETE "/api/account/sessions/$OTHER" "$JAR1"; check "$STATUS" 200 "the other session is revoked"
+req GET /api/goals "$JAR4";            check "$STATUS" 401 "the revoked device is signed out on its next request"
+req POST /api/auth/login "$JAR4" "$LOGIN4"
+req POST /api/account/password "$JAR1" '{"currentPassword":"not-it","newPassword":"e2e-password-2"}'
+                                       check "$STATUS" 400 "wrong current password is refused"
+req POST /api/account/password "$JAR1" '{"currentPassword":"e2e-password-1","newPassword":"e2e-password-2"}'
+                                       check "$STATUS" 200 "password changes"
+req GET /api/goals "$JAR4";            check "$STATUS" 401 "changing the password signs out other devices"
+req GET /api/goals "$JAR1";            check "$STATUS" 200 "this device stays signed in"
+req POST /api/auth/login "$JAR4" "$LOGIN4"; check "$STATUS" 401 "the old password no longer works"
 JARO=/tmp/e2e-jar-oauth.txt; rm -f "$JARO" /tmp/e2e-empty-jar.txt
 req GET /login "$JARO"
 case "$BODY" in
