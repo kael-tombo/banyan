@@ -457,7 +457,7 @@ req POST /api/auth/login "$JAR4" "$LOGIN4"; check "$STATUS" 200 "second device s
 req GET /api/account/sessions "$JAR1"
 OTHER=$(printf '%s' "$BODY" | jget '.sessions.find(s=>!s.current).id')
 MINE=$(printf '%s' "$BODY" | jget '.sessions.find(s=>s.current).id')
-req DELETE "/api/account/sessions/$OTHER" "$JAR2"; check "$STATUS" 404 "another person cannot revoke it"
+req DELETE "/api/account/sessions/$OTHER" "$JAR3"; check "$STATUS" 404 "another person cannot revoke it"
 req DELETE "/api/account/sessions/$MINE" "$JAR1";  check "$STATUS" 409 "the current session is not revoked by mistake"
 req DELETE "/api/account/sessions/$OTHER" "$JAR1"; check "$STATUS" 200 "the other session is revoked"
 req GET /api/goals "$JAR4";            check "$STATUS" 401 "the revoked device is signed out on its next request"

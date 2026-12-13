@@ -87,7 +87,7 @@ export function NotificationBell({ initial }: { initial: NotificationView[] }) {
       >
         <Bell size={16} aria-hidden="true" />
         {unread.length > 0 && (
-          <span aria-hidden="true" className="num absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-fig px-1 text-[10px] font-medium leading-none text-white">
+          <span aria-hidden="true" className="num absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-forest-deep px-1 text-[10px] font-medium leading-none text-white">
             {unread.length > 9 ? "9+" : unread.length}
           </span>
         )}
