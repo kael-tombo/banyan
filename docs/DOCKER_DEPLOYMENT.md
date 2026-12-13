@@ -96,14 +96,33 @@ received SIGTERM shut down gracefully and was restarted by Compose.
 
 ## 6. Backups
 
-Until the backup scripts land (US-068):
-
 ```bash
-# Back up
-docker compose exec -T postgres pg_dump -U banyan -d banyan -Fc > banyan-$(date +%Y%m%d-%H%M).dump
-# Restore into the running stack (replaces existing objects)
-docker compose exec -T postgres pg_restore -U banyan -d banyan --clean --if-exists < banyan-YYYYMMDD-HHMM.dump
+npm run db:backup                      # ./backups/banyan-<UTC time>.dump, newest 14 kept (BACKUP_KEEP)
+npm run db:backup -- /mnt/backups      # somewhere else
+
+# Restore. This REPLACES the database; the script asks you to type its name first.
+docker compose stop web worker
+npm run db:restore -- backups/banyan-20261214-030000.dump
+docker compose run --rm migrate        # when the dump is older than the code
+docker compose up -d web worker
+
+npm run db:drill                       # prove it works, on throwaway stacks; also runs in CI
 ```
+
+The drill backs up one stack, restores into an empty one and compares every row of every table. It never touches your
+own stack.
+
+**Keep `.env` with the backups, stored separately and safely.** Connection credentials in the database are encrypted
+with `APP_SECRET`; with another secret the data restores, but every connected account has to be reconnected.
+
+**A backup next to the database is not a backup.** Schedule it and copy it off the host, for example daily with cron:
+
+```cron
+0 3 * * *  cd /srv/banyan && npm run -s db:backup && rclone copy backups remote:banyan-backups
+```
+
+No off-host copy is configured for you: it needs a storage account of yours. On Vercel with a managed Postgres these
+scripts do not apply; use the provider's own backups.
 
 ## 7. Upgrading
 

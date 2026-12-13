@@ -25,7 +25,8 @@
     "report:activation": "tsx --env-file-if-exists=.env scripts/report-activation.ts",
     "credits:grant": "tsx --env-file-if-exists=.env scripts/credits-grant.ts",
     "db:backup": "sh scripts/backup.sh",
-    "db:restore": "sh scripts/restore.sh"
+    "db:restore": "sh scripts/restore.sh",
+    "db:drill": "sh scripts/backup-drill.sh"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
