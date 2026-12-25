@@ -63,10 +63,20 @@ function isForbiddenIPv4(ip: string): boolean {
 }
 
 function isForbiddenIPv6(raw: string): boolean {
-  const ip = raw.toLowerCase().replace(/^\[|\]$/g, "");
-  // IPv4-mapped (::ffff:10.0.0.1) — apply v4 rules to the embedded address.
-  const mapped = ip.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
-  if (mapped) return isForbiddenIPv4(mapped[1]);
+  // Canonicalize via the URL parser (lowercase, compressed, hex groups only) so
+  // every spelling of an address is checked alike. Zone ids are not valid there.
+  let ip: string;
+  try {
+    ip = new URL(`http://[${raw.replace(/^\[|\]$/g, "").replace(/%.*$/, "")}]/`).hostname.slice(1, -1);
+  } catch {
+    return true; // malformed → treat as forbidden
+  }
+  // IPv4-mapped (::ffff:a00:1 is 10.0.0.1) — apply v4 rules to the embedded address.
+  const mapped = ip.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (mapped) {
+    const [hi, lo] = [parseInt(mapped[1], 16), parseInt(mapped[2], 16)];
+    return isForbiddenIPv4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+  }
   if (ip === "::" || ip === "::1") return true;
   const first = ip.split(":")[0];
   const inPrefix = (p: string) => first.startsWith(p);
@@ -74,7 +84,7 @@ function isForbiddenIPv6(raw: string): boolean {
   if (inPrefix("fc") || inPrefix("fd")) return true;
   if (inPrefix("fe8") || inPrefix("fe9") || inPrefix("fea") || inPrefix("feb")) return true;
   if (inPrefix("ff")) return true;
-  if (first === "2001:db8") return true;
+  if (ip.startsWith("2001:db8:")) return true;
   return false;
 }
 
