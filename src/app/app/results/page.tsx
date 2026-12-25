@@ -170,7 +170,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
                 key={d}
                 href={`/app/results?days=${d}`}
                 aria-current={d === days ? "page" : undefined}
-                className={`rounded-[2px] px-2.5 py-1 text-sm ${d === days ? "bg-forest-deep text-ivory font-medium" : "text-charcoal-soft hover:text-forest"}`}
+                className={`rounded-md px-2.5 py-1 text-sm ${d === days ? "bg-forest-deep text-ivory font-medium" : "text-charcoal-soft hover:text-forest"}`}
               >
                 {d}d
               </Link>
@@ -308,7 +308,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
         ) : (
           <ul className="mt-4 space-y-3.5">
             {performance.map((row) => (
-              <li key={row.campaignId} className="grid gap-2 sm:grid-cols-[minmax(0,2fr),3fr]">
+              <li key={row.campaignId} className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                 <div className="min-w-0">
                   <Link href={`/app/campaigns/${row.campaignId}`} className="truncate text-sm font-medium text-charcoal hover:text-forest">
                     {row.campaignName}

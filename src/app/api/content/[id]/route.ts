@@ -1,3 +1,5 @@
+import { requireRole } from "@/lib/permissions";
+import { syncCampaignLifecycle } from "@/lib/campaign/lifecycle-service";
 import { prisma } from "@/lib/db";
 import { apiError, assertSameOrigin, json, requireWorkspace, readJson } from "@/lib/api-utils";
 import { isChannel, contentBodySchema } from "@/lib/formats";
@@ -16,7 +18,7 @@ const videoExtrasSchema = z
     caption: z.string().max(1000).optional(),
     cta: z.string().max(500).optional(),
     // Platform adaptations: channel → copy. Keys are validated against real channels below.
-    adaptations: z.record(z.string().max(6000)).optional(),
+    adaptations: z.record(z.string(), z.string().max(6000)).optional(),
   })
   .strict()
   .optional();
@@ -49,6 +51,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (csrf) return csrf;
   const ctx = await requireWorkspace();
   if (!ctx) return apiError("Unauthorized", 401);
+  const forbidden = requireRole(ctx.membership.role, "write");
+  if (forbidden) return apiError(forbidden, 403);
   const { id } = await params;
   const item = await load(id, ctx.workspace.id);
   if (!item) return apiError("Content not found.", 404);
@@ -63,7 +67,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   // Users may only edit while the item is draft/rejected to preserve approved copy;
   // if it is scheduled/approved (downstream confirmed), edits restart review.
-  const restartFlow = ["approved", "scheduled"].includes(item.status);
+  // Failed content still carries its approval (a retry may publish it), so editing it restarts review too.
+  const restartFlow = ["approved", "scheduled", "failed"].includes(item.status);
 
   const channel = item.channel;
   if (!isChannel(channel)) return apiError(`Unsupported channel "${channel}".`, 400);
@@ -105,15 +110,34 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     data.videoExtras = JSON.stringify(merged);
   }
 
+  // One draft per agent task is a database guarantee (partial unique index on
+  // (workspaceId, sourceRef) for 'task:%'). Refuse the conflict before any write
+  // so the item is never left half-updated, and catch the race as a plain 409.
+  if (typeof data.sourceRef === "string" && data.sourceRef.startsWith("task:")) {
+    const clash = await prisma.contentItem.findFirst({
+      where: { workspaceId: ctx.workspace.id, sourceRef: data.sourceRef, id: { not: item.id } },
+      select: { id: true },
+    });
+    if (clash) return apiError("Another item already carries this task reference; each task has exactly one draft.", 409);
+  }
+
   if (restartFlow) {
     data.status = "draft"; // editing approved content sends it back to draft by rule
     await prisma.contentItem.update({ where: { id: item.id }, data: { status: "draft" } });
   }
 
-  const updated = await prisma.contentItem.update({
-    where: { id: item.id },
-    data: data as { title?: string; body?: string; sourceRef?: string | null },
-  });
+  let updated;
+  try {
+    updated = await prisma.contentItem.update({
+      where: { id: item.id },
+      data: data as { title?: string; body?: string; sourceRef?: string | null },
+    });
+  } catch (err) {
+    if ((err as { code?: string }).code === "P2002") {
+      return apiError("Another item already carries this task reference; each task has exactly one draft.", 409);
+    }
+    throw err;
+  }
 
   // Preserved revision history: every manual edit stored.
   await prisma.contentRevision.create({
@@ -127,5 +151,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     },
   });
 
+  await syncCampaignLifecycle(updated.campaignId);
   return json({ item: updated, flowRestarted: restartFlow });
 }
