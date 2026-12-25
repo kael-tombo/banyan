@@ -81,6 +81,55 @@ describe("parseFetchableUrl", () => {
   });
 });
 
+describe("IPv6 literals — v4-mapped spellings and documentation range", () => {
+  const forbidden = [
+    "::ffff:127.0.0.1", // dotted
+    "::FFFF:127.0.0.1",
+    "::ffff:7f00:1", // hex loopback
+    "::FFFF:7F00:1",
+    "::ffff:a9fe:a9fe", // cloud metadata
+    "::ffff:a00:1", // RFC-1918
+    "::ffff:0a00:0001", // leading zeros
+    "::ffff:c0a8:101", // 192.168.1.1
+    "::ffff:0:0", // 0.0.0.0
+    "0:0:0:0:0:ffff:7f00:1", // expanded
+    "0:0:0:0:0:ffff:127.0.0.1",
+    "0000:0000:0000:0000:0000:FfFf:A9fE:a9Fe",
+    "0::ffff:7f00:1", // partially compressed
+    "::0:ffff:10.0.0.1",
+    "0:0:0:0:0:ffff:7f00::", // trailing compression (127.0.0.0)
+    "2001:db8::", // documentation range
+    "2001:db8::1",
+    "2001:0DB8:0000:0000:0000:0000:0000:0001",
+    "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+  ];
+  it.each(forbidden)("isPublicIp rejects %s", (ip) => {
+    expect(isPublicIp(ip)).toBe(false);
+  });
+  it.each(forbidden)("parseFetchableUrl rejects http://[%s]/", (ip) => {
+    expect(() => parseFetchableUrl(`http://[${ip}]/`)).toThrow(/private or reserved/);
+  });
+  it("isPublicIp rejects a v4-mapped private address with a zone id", () => {
+    expect(isPublicIp("::ffff:127.0.0.1%eth0")).toBe(false); // zone ids are not valid in URLs
+  });
+
+  const allowed = [
+    "2606:4700::1111",
+    "::ffff:8.8.8.8",
+    "::ffff:808:808",
+    "0:0:0:0:0:FFFF:0808:0808",
+    "2001:db7:ffff::1", // just below the documentation range
+    "2001:db9::1", // just above
+    "2001:4860:4860::8888",
+  ];
+  it.each(allowed)("isPublicIp allows %s", (ip) => {
+    expect(isPublicIp(ip)).toBe(true);
+  });
+  it.each(allowed)("parseFetchableUrl allows http://[%s]/", (ip) => {
+    expect(() => parseFetchableUrl(`http://[${ip}]/`)).not.toThrow();
+  });
+});
+
 describe("safeFetch — DNS-level blocking", () => {
   it("blocks hostnames that resolve to a private address", async () => {
     mockLookup.mockResolvedValue([
