@@ -82,8 +82,46 @@ function isForbiddenIPv6(raw: string): boolean {
 export function isPublicIp(ip: string): boolean {
   const version = net.isIP(ip.replace(/^\[|\]$/g, ""));
   if (version === 4) return !isForbiddenIPv4(ip);
-  if (version === 6) return !isForbiddenIPv6(ip);
+  if (version === 6) return !isForbiddenIPv6(ip) && !hasForbiddenEmbeddedIPv4(ip);
   return false; // not an IP at all → cannot be trusted without DNS
+}
+
+function hasForbiddenEmbeddedIPv4(raw: string): boolean {
+  let ip = raw.toLowerCase().replace(/^\[|\]$/g, "");
+  // A dotted tail occupies the last 32 bits; rewrite it as two hex groups so
+  // every notation expands to the same eight groups below.
+  if (ip.includes(".")) {
+    const at = ip.lastIndexOf(":");
+    if (at < 0) return false;
+    const octets = ip.slice(at + 1).split(".").map(Number);
+    if (octets.length !== 4 || octets.some((o) => !Number.isInteger(o) || o < 0 || o > 255)) return false;
+    const hi = ((octets[0] << 8) | octets[1]).toString(16);
+    const lo = ((octets[2] << 8) | octets[3]).toString(16);
+    ip = `${ip.slice(0, at + 1)}${hi}:${lo}`;
+  }
+  const halves = ip.split("::");
+  if (halves.length > 2) return false;
+  let parts: string[];
+  if (halves.length === 2) {
+    const left = halves[0] ? halves[0].split(":") : [];
+    const right = halves[1] ? halves[1].split(":") : [];
+    const missing = 8 - left.length - right.length;
+    if (missing < 1) return false;
+    parts = [...left, ...Array<string>(missing).fill("0"), ...right];
+  } else {
+    parts = ip.split(":");
+  }
+  if (parts.length !== 8 || parts.some((p) => !/^[0-9a-f]{1,4}$/.test(p))) return false;
+  const groups = parts.map((p) => parseInt(p, 16));
+  const embedded = (hi: number, lo: number) => `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+  // IPv4-compatible ::/96 and NAT64 64:ff9b::/96 carry IPv4 in the last 32 bits.
+  if (groups.slice(0, 6).every((g) => g === 0)) return isForbiddenIPv4(embedded(groups[6], groups[7]));
+  if (groups[0] === 0x0064 && groups[1] === 0xff9b && groups.slice(2, 6).every((g) => g === 0)) {
+    return isForbiddenIPv4(embedded(groups[6], groups[7]));
+  }
+  // 6to4 2002::/16 carries IPv4 in bits 16-48, whatever follows.
+  if (groups[0] === 0x2002) return isForbiddenIPv4(embedded(groups[1], groups[2]));
+  return false;
 }
 
 /**
