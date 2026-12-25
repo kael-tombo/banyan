@@ -1,0 +1,7 @@
+flowchart TD
+  N0["Authorized ingestion"] --> N1
+  N1["Speech / OCR / vision / metrics"] --> N2
+  N2["Embeddings / taxonomy / entities"] --> N3
+  N3["Outliers / clusters / confidence"] --> N4
+  N4["Agent reasoning / verification"] --> N5
+  N5["Executable recommendation"]

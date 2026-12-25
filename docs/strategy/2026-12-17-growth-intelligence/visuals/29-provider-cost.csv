@@ -1,0 +1,8 @@
+label,value
+Raw request,0.01
+Search page,0.05
+Outlier,0.1
+Creator check,0.15
+Hooks,0.25
+Research,0.5
+Enriched research,1.5
