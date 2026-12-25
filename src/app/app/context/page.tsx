@@ -7,6 +7,8 @@ import { learningMemory } from "@/lib/learning-memory";
 import ProvenanceBadge from "../goals/[id]/provenance-badge";
 import FactsManager from "./facts-manager";
 
+export const metadata = { title: "Context" };
+
 export const dynamic = "force-dynamic";
 
 export default async function ContextPage() {

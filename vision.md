@@ -5,6 +5,13 @@
 
 > Customer-facing positioning and MVP scope live in [`STRATEGY.md`](STRATEGY.md).
 > This document remains the internal product vision and engineering philosophy.
+>
+> The refreshed goal set (2026-11-28) lives in the [strategy library](docs/strategy/README.md)
+> (start with `EXECUTIVE_STRATEGY_REPORT.md`); product requirements live in
+> [docs/product/PRODUCT_REQUIREMENTS.md](docs/product/PRODUCT_REQUIREMENTS.md).
+> Every goal element traces to user stories through
+> [docs/VISION_STORY_MAP.md](docs/VISION_STORY_MAP.md); the story backlog is the single source of
+> truth for what is built and what is next ([docs/USER_STORIES.md](docs/USER_STORIES.md)).
 
 ## The problem
 

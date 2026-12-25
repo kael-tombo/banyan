@@ -237,11 +237,10 @@ reference: [`DATA_MODEL.md`](DATA_MODEL.md). Design rules:
   calendar, publishing, analytics, experiments, settings, growth), and
   root `not-found.tsx` / `global-error.tsx`.
 - `src/components` — design system primitives (`ui.tsx`), app chrome
-  (`AppShell.tsx`, `SiteNav.tsx`), auth form, and the landing animation
-  system (`landing/BanyanTree.tsx`, `landing/WorkflowFlow.tsx`). Landing
-  uses Inter (via `next/font`) with a glass/gradient modern layer scoped by
-  `.landing` in `globals.css`; the app interior keeps the canopy design
-  system. All landing motion is reduced-motion safe.
+  (`AppShell.tsx`, `SiteNav.tsx`), auth form, and the landing sections
+  (`landing/`). Landing uses Inter (via `next/font`) and its own type rules,
+  scoped by `.landing` in `globals.css`; the app interior keeps the canopy
+  design system. All landing motion is reduced-motion safe.
 - `src/middleware.ts` — cookie **presence** check for `/app/*` and
   `/onboarding/*` (cheap redirect); the authoritative session/membership
   check happens in server components (`requireWorkspaceServer`) and route

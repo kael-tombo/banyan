@@ -1,3 +1,4 @@
+import { messagingRules, readBrandVoice } from "@/lib/brand-voice";
 import { prisma } from "@/lib/db";
 import { routeComplete, type ModelPurpose } from "@/lib/model/router";
 import { extractJSON } from "@/lib/ai/provider";
@@ -53,8 +54,9 @@ export function contextBlock(ctx: BusinessContext, goal?: { objective: string; s
     if (p.audiencePain) lines.push(`Audience pain (user-provided): ${p.audiencePain}`);
     if (p.audienceOutcome) lines.push(`Desired outcome (user-provided): ${p.audienceOutcome}`);
     if (p.stage) lines.push(`Stage (user-provided): ${p.stage}`);
-    const voice = safeJSON<Record<string, string>>(p.brandVoice, {});
+    const voice = readBrandVoice(p.brandVoice);
     if (voice.tone) lines.push(`Brand voice (user-provided): tone ${voice.tone}, language ${voice.language || "English"}${voice.avoid ? `, avoid: ${voice.avoid}` : ""}`);
+    lines.push(...messagingRules(voice).map((l) => `${l} (user-provided)`));
   } else {
     lines.push("Business profile: not yet configured.");
   }
